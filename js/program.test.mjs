@@ -283,6 +283,7 @@ test("Legs B (6): full exercise list in order", () => {
   assert.equal(calfRaise.sets, 4);
   assert.equal(calfRaise.repsLabel, "12–20");
   assert.equal(calfRaise.restSec, 90);
+  assert.deepEqual(calfRaise.variants, ["Seated calf raise", "Standing calf raise"]);
   assert.equal(accessoryDefFor(6, "Reverse pec deck / cable reverse fly").sets, 3);
   assert.equal(accessoryDefFor(6, "Reverse pec deck / cable reverse fly").repsLabel, "15–20");
   assert.equal(accessoryDefFor(6, "Lateral raise").sets, 4);
