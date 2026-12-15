@@ -156,14 +156,13 @@ export function blockPosition(cycleNumber) {
 export function phaseFor(cycleNumber, deloadOverride = null) {
   if (deloadOverride === true) return "deload";
   if (deloadOverride !== false && blockPosition(cycleNumber) === 6) return "deload";
-  return cycleNumber === 1 ? "ramp" : "hard";
+  return "hard";
 }
 export function cycleLabel(plan) {
   if (phaseFor(plan.cycleNumber, plan.deloadOverride) === "deload") return "Deload";
   return `Cycle ${Math.min(blockPosition(plan.cycleNumber), 5)} of 5`;
 }
 export function setsForPhase(sets, phase) {
-  if (phase === "ramp") return Math.max(1, sets - 1);
   if (phase === "deload") return Math.ceil(sets / 2);
   return sets;
 }

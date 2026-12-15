@@ -22,7 +22,7 @@ export function renderSettings(root, ctx) {
 
   const { plan } = state;
   const next = nextSlot(plan);
-  const phase = { ramp: "first cycle, one less set per exercise", hard: `building cycle ${blockPosition(plan.cycleNumber)} of 5`, deload: "deload" }[phaseFor(plan.cycleNumber, plan.deloadOverride)];
+  const phase = { hard: `building cycle ${blockPosition(plan.cycleNumber)} of 5`, deload: "deload" }[phaseFor(plan.cycleNumber, plan.deloadOverride)];
 
   root.innerHTML = `
     <div class="card">

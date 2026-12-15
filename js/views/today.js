@@ -145,7 +145,7 @@ function renderOverview(root, ctx) {
     : daysAway > 0
       ? `${brandNew ? "Starts" : "Next up"} ${niceDate}`
       : `Up next · Day ${next.slot} of ${CYCLE_DAYS}${next.optional ? " · Optional" : ""}`;
-  const phaseNote = { ramp: "First cycle: one less set per exercise.", deload: "Deload: easy sets. Stop well short of failure.", hard: "" }[phase];
+  const phaseNote = phase === "deload" ? "Deload: easy sets. Stop well short of failure." : "";
 
   const others = PLAN_DAY_ORDER.filter((d) => d !== dayIndex)
     .map((d) => {

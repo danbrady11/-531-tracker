@@ -285,7 +285,7 @@ function supplementalLabel(type) {
 }
 
 function planLogLabel(log) {
-  const phase = { ramp: " · Light first cycle", deload: " · Deload" }[log.phase] || "";
+  const phase = log.phase === "deload" ? " · Deload" : "";
   return `${log.slot ? `Day ${log.slot}` : "Extra"} · ${log.location === "station" ? "Station" : "Gym"}${phase}`;
 }
 

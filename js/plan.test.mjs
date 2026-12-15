@@ -95,11 +95,11 @@ test("an unused optional day is skipped once its nine days are over, not before"
   const behind = plan({ doneSlots: [1, 2, 3, 5] });
   assert.equal(P.autoAdvance(behind, logs, "2026-12-30"), behind, "required workouts are never skipped");
 });
-test("phases: light first cycle, five building cycles, deload, no second light cycle", () => {
-  assert.deepEqual([1, 2, 5, 6, 7, 11, 12].map((c) => P.phaseFor(c)), ["ramp", "hard", "hard", "deload", "hard", "hard", "deload"]);
+test("phases: full sets from cycle 1, five building cycles, then a deload", () => {
+  assert.deepEqual([1, 2, 5, 6, 7, 11, 12].map((c) => P.phaseFor(c)), ["hard", "hard", "hard", "deload", "hard", "hard", "deload"]);
   assert.equal(P.phaseFor(3, true), "deload");
   assert.equal(P.phaseFor(6, false), "hard");
-  assert.deepEqual([P.setsForPhase(3, "ramp"), P.setsForPhase(3, "hard"), P.setsForPhase(3, "deload"), P.setsForPhase(5, "deload")], [2, 3, 2, 3]);
+  assert.deepEqual([P.setsForPhase(3, "hard"), P.setsForPhase(3, "deload"), P.setsForPhase(5, "deload")], [3, 2, 3]);
 });
 
 // --- leg day notice ---------------------------------------------------------------------
@@ -138,8 +138,7 @@ test("extra sets never help or hurt", () => {
   assert.equal(next([log(INCLINE.name, [[65, 12], [65, 12], [65, 12], [65, null, false, true]])]).weight, 70);
   assert.equal(next([log(INCLINE.name, [[65, 10], [65, 10], [65, 10], [80, 12, true, true]])]).weight, 65);
 });
-test("light-cycle workouts count; deloads are ignored", () => {
-  assert.equal(next([log(INCLINE.name, [[65, 12], [65, 12]], { phase: "ramp" })]).weight, 70);
+test("deloads are ignored when picking the next weight", () => {
   const hard = log(INCLINE.name, [[70, 10], [70, 9], [70, 8]]);
   const easy = log(INCLINE.name, [[70, 12], [70, 12]], { phase: "deload" });
   assert.equal(next([hard, easy]).weight, 70);
@@ -174,8 +173,8 @@ test("stuck: three workouts at one weight without more reps per set", () => {
 
 test("a new workout has the right sets, weights and labels", () => {
   const s = P.buildPlanSession({ dayIndex: P.UPPER_A, place: "station", plan: plan(), sessionLogs: [] });
-  assert.equal(s.accessorySets.length, 21);
-  assert.deepEqual([s.program, s.slot, s.phase, s.location, s.completed], ["ul9", 1, "ramp", "station", false]);
+  assert.equal(s.accessorySets.length, 31);
+  assert.deepEqual([s.program, s.slot, s.phase, s.location, s.completed], ["ul9", 1, "hard", "station", false]);
   assert.equal(P.buildPlanSession({ dayIndex: P.UPPER_A, place: "station", plan: plan({ cycleNumber: 2 }), sessionLogs: [] }).accessorySets.length, 31);
 });
 test("switching place keeps checked sets, reloads the rest, and adds or drops crunches", () => {
