@@ -1,6 +1,6 @@
 import { sessionsByDate } from "../state.js";
 import { dayInfo } from "../program.js";
-import { LIFT_META, CHART_LIFT_ORDER, NON_LIFT_DAY_META, NON_LIFT_COLOR_VAR } from "../lift-meta.js";
+import { LIFT_META, CHART_LIFT_ORDER, NON_LIFT_DAY_META, NON_LIFT_COLOR_VAR, PLAN_REGION_META } from "../lift-meta.js";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -19,6 +19,7 @@ function dateKey(y, m, d) {
 
 function colorVarForLog(log) {
   const day = dayInfo(log.dayIndex);
+  if (day.region) return PLAN_REGION_META[day.region].colorVar;
   // Prefer the lift the session itself actually recorded over the day
   // slot's current lift — a day's main lift can change without rewriting
   // old logs, so this keeps old sessions colored/labeled for what was
@@ -28,10 +29,10 @@ function colorVarForLog(log) {
   return NON_LIFT_DAY_META[day.kind]?.colorVar || NON_LIFT_COLOR_VAR;
 }
 
-// Main lift days and the dedicated Accessory day — excludes Recovery.
+// Every lifting day — excludes Recovery.
 function isMainOrAccessoryLog(log) {
   const kind = dayInfo(log.dayIndex).kind;
-  return kind === "main" || kind === "accessory";
+  return kind === "plan" || kind === "main" || kind === "accessory";
 }
 
 // Leading/trailing cells from the adjacent months (shown to fill out the
@@ -104,7 +105,7 @@ export function renderCalendar(root, ctx) {
       <div class="cal-weekdays">${WEEKDAY_LABELS.map((w) => `<div>${w}</div>`).join("")}</div>
       <div class="cal-grid">${renderGrid(cells, todayKey, mainCellInfo)}</div>
       <div class="cal-legend">
-        ${[...CHART_LIFT_ORDER.map((lift) => LIFT_META[lift]), NON_LIFT_DAY_META.accessory]
+        ${[PLAN_REGION_META.upper, PLAN_REGION_META.lower, ...CHART_LIFT_ORDER.map((lift) => LIFT_META[lift]), NON_LIFT_DAY_META.accessory]
           .map((meta) => `<span class="legend-item"><span class="legend-swatch" style="background:var(${meta.colorVar})"></span>${meta.label}</span>`)
           .join("")}
       </div>

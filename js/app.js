@@ -1,9 +1,12 @@
-import { loadState, saveState, exportStateJSON, importStateJSON, migrate } from "./storage.js";
-import { mainSetsForWeek, fslSets, bbbSets, LIFTS } from "./calc.js";
-import { advanceCycle, progressTrainingMaxes, newSessionLog, lastAccessoryLog, sessionsByDate, deriveCycleStateFromHistory, effectiveWeekCount, mergeRecomputedSets } from "./state.js";
-import { dayInfo, DAY_COUNT, accessoryDefFor } from "./program.js";
-import { LIFT_META } from "./lift-meta.js";
-import { renderToday } from "./views/today.js";
+import { loadState, saveState, exportStateJSON, importStateJSON, prepareState, readBackup } from "./storage.js";
+import { fslSets, bbbSets } from "./calc.js";
+import { lastAccessoryLog, sessionsByDate } from "./state.js";
+import { dayInfo } from "./program.js";
+import {
+  PLAN_DAYS, METCON_NAME, exerciseNames, suggestion, buildPlanSession, switchPlace, sessionTouched, isPlanLog,
+  completeSlot, startNextCycle, autoAdvance, cycleLabel, phaseFor, isWorking, isPatternShift, dateKey,
+} from "./plan.js";
+import { renderToday, showOverview, repsHint, escapeHtml } from "./views/today.js";
 import { renderSettings } from "./views/settings.js";
 import { renderHistory } from "./views/history.js";
 import { renderCalendar } from "./views/calendar.js";
@@ -80,7 +83,7 @@ function wouldLoseData(current, incoming) {
 function adoptRemoteState(payload) {
   lastKnownRemoteUpdatedAt = payload.updatedAt;
   localUpdatedAt = payload.updatedAt;
-  state = migrate(payload.state);
+  state = prepareState(payload.state);
   saveState(state);
 }
 
@@ -180,7 +183,8 @@ function persist() {
 // entirely (own supplementalConfig, own settings.deadliftBackoffPercentage),
 // with no alt. Shared by buildSessionForPosition (new session) and actions
 // below (switching an in-progress or already-logged session's supplemental
-// type).
+// type). Only the editor for workouts logged under the retired 5/3/1
+// programs still uses this.
 function supplementalSetsForType(type, day, weekIndex) {
   const roundingIncrement = state.settings.roundingIncrement;
   const tm = state.trainingMaxes[day.lift]?.currentValue;
@@ -201,53 +205,19 @@ function supplementalSetsForType(type, day, weekIndex) {
   }));
 }
 
-// Builds a fresh, unlogged session for an arbitrary cycle position — not
-// necessarily state.cycleState. Choosing a day from the splash screen builds
-// one for the chosen day without touching the persisted pointer; only an
-// actual completion advances that pointer (see finishDay).
-function buildSessionForPosition(position) {
-  const { dayIndex, weekIndex } = position;
-  const day = dayInfo(dayIndex);
-
-  let mainSets = [];
-  let supplementalSets = [];
-
-  if (day.kind === "main") {
-    mainSets = mainSetsForWeek(state.trainingMaxes[day.lift].currentValue, weekIndex, state.settings.roundingIncrement).map((s) => ({
-      ...s,
-      completed: false,
-    }));
-    if (day.supplemental) {
-      supplementalSets = supplementalSetsForType(day.supplemental, day, weekIndex);
-    }
-  }
-
-  const session = newSessionLog(position, mainSets, supplementalSets, day.accessories);
-  if (day.supplemental) session.supplementalType = day.supplemental;
-  session.accessorySets = session.accessorySets.map((entry) => {
-    const prefill = lastAccessoryLog(state.sessionLogs, entry.exerciseName, entry.setIndex);
-    return { ...entry, weight: prefill?.weight ?? null, reps: prefill?.reps ?? null };
-  });
-  return session;
+function updateCycleBadge() {
+  cycleBadge.textContent = cycleLabel(state.plan);
 }
 
-// Only builds when there's no session at all (first load, or right after
-// finishDay/a manual cycle-position edit clears it). Does NOT rebuild just
-// because the session's position differs from state.cycleState — that
-// divergence is exactly what chooseDay creates on purpose when you start a
-// day other than the recommended one, and it must survive re-renders (e.g.
-// toggling a set) until you actually finish that day.
-function ensureCurrentSession() {
-  if (!state.currentSession) {
-    state.currentSession = buildSessionForPosition(state.cycleState);
+// Moves past an unused optional day once its nine days are over. Waits while
+// a workout is in progress, so it can't change cycle underneath it.
+function advancePlan() {
+  if (state.currentSession) return;
+  const plan = autoAdvance(state.plan, state.sessionLogs, dateKey(new Date()));
+  if (plan !== state.plan) {
+    state.plan = plan;
     persist();
   }
-}
-
-function updateCycleBadge() {
-  const { dayIndex, weekIndex, cycleNumber, deloadOverride } = state.cycleState;
-  const weekCount = effectiveWeekCount(cycleNumber, state.settings, deloadOverride);
-  cycleBadge.textContent = `Day ${dayIndex}/${DAY_COUNT} · Week ${weekIndex}/${weekCount} · Cycle ${cycleNumber}`;
 }
 
 function applyTheme() {
@@ -255,13 +225,13 @@ function applyTheme() {
 }
 
 function renderCurrentView() {
+  advancePlan();
   updateCycleBadge();
   document.querySelectorAll(".tab-btn").forEach((btn) => btn.classList.toggle("active", btn.dataset.view === currentView));
 
-  const ctx = { state, actions, sync: { code: getSyncCode(), ...syncStatus } };
+  const ctx = { state, getState: () => state, actions, sync: { code: getSyncCode(), ...syncStatus } };
 
   if (currentView === "today") {
-    ensureCurrentSession();
     renderToday(viewRoot, ctx);
   } else if (currentView === "history") {
     renderHistory(viewRoot, ctx);
@@ -295,43 +265,6 @@ function showToast(message) {
   setTimeout(() => el.remove(), 2200);
 }
 
-function promptCycleCompletion() {
-  const inc = state.settings.tmIncrements;
-  const rows = LIFTS.map((lift) => {
-    const cur = state.trainingMaxes[lift].currentValue;
-    const next = cur + inc[lift];
-    return `<div class="bw-row"><span>${LIFT_META[lift].label}</span><span>${cur} → <strong>${next}</strong> lb</span></div>`;
-  }).join("");
-
-  showModal(
-    `<h2>Cycle complete 🎉</h2>
-     <p class="set-meta">Increase training maxes for the new cycle?</p>
-     ${rows}
-     <div class="btn-row">
-       <button class="btn btn-primary btn-block" id="tm-confirm">Apply increases</button>
-     </div>
-     <div class="btn-row">
-       <button class="btn btn-block" id="tm-skip">Keep TMs as-is</button>
-     </div>`,
-    (root) => {
-      root.querySelector("#tm-confirm").addEventListener("click", () => {
-        state.trainingMaxes = progressTrainingMaxes(state.trainingMaxes, state.settings.tmIncrements);
-        persist();
-        closeModal();
-        renderCurrentView();
-      });
-      root.querySelector("#tm-skip").addEventListener("click", () => {
-        closeModal();
-        renderCurrentView();
-      });
-    }
-  );
-}
-
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
-
 function detailLine(label, weight, reps, completed) {
   const amount = [weight != null ? `${weight} lb` : null, reps != null ? `× ${reps}` : null].filter(Boolean).join(" ");
   const check = completed == null ? "" : `<span class="session-detail-check ${completed ? "yes" : "no"}">${completed ? "✓" : "✕"}</span>`;
@@ -351,11 +284,16 @@ function supplementalLabel(type) {
   return SUPPLEMENTAL_LABELS[type] || "Supplemental";
 }
 
+function planLogLabel(log) {
+  const phase = { ramp: " · Light first cycle", deload: " · Deload" }[log.phase] || "";
+  return `${log.slot ? `Day ${log.slot}` : "Extra"} · ${log.location === "station" ? "Station" : "Gym"}${phase}`;
+}
+
 function renderSessionDetail(log) {
   const day = dayInfo(log.dayIndex);
   let html = `<h2>${escapeHtml(day.name)}</h2>
     <p class="set-meta">${new Date(log.date).toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
-    · Cycle ${log.cycleNumber ?? 1} · Week ${log.weekIndex}${log.completed ? "" : " · skipped"}</p>`;
+    · Cycle ${log.cycleNumber ?? 1} · ${isPlanLog(log) ? planLogLabel(log) : `Week ${log.weekIndex}`}${log.completed ? "" : " · skipped"}</p>`;
 
   if (log.warmupSets?.length) {
     html += `<div class="session-detail-group"><h4>Warm-up</h4>${log.warmupSets
@@ -517,127 +455,208 @@ function openSessionEditor(log) {
   showModal(renderSessionEditForm(draft), (root) => wireSessionEditForm(root, draft));
 }
 
-function finishDay(completed) {
-  const session = { ...state.currentSession, completed, date: new Date().toISOString() };
-  state.sessionLogs.push(session);
+function downloadFile(text, name) {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
 
-  let cycleCompleted = false;
-  if (completed) {
-    // Advance from wherever this session actually was — which may differ
-    // from state.cycleState if it was started via the day picker rather
-    // than the recommended next day — so completing an out-of-order day
-    // still picks up the rotation from there. mainLiftsCompleted (progress
-    // toward this week's four-main-lift threshold) is tracked centrally on
-    // state.cycleState, same as deloadOverride below, not per-session.
-    // session.lift is null for a Pull day, so it never contributes toward
-    // that threshold (see advanceCycle in state.js).
-    const result = advanceCycle(
-      {
-        dayIndex: session.dayIndex,
-        weekIndex: session.weekIndex,
-        cycleNumber: session.cycleNumber,
-        mainLiftsCompleted: state.cycleState.mainLiftsCompleted,
-      },
-      state.settings,
-      state.cycleState.deloadOverride,
-      session.lift
-    );
-    // The override is specific to the cycle it was set on — carry it
-    // forward within the same cycle, but reset it once a new cycle starts
-    // so the next one defaults fresh to the settings-based rule.
-    state.cycleState = {
-      ...result.cycleState,
-      deloadOverride: result.cycleCompleted ? null : state.cycleState.deloadOverride,
-    };
-    cycleCompleted = result.cycleCompleted;
-  }
-  // A skip logs the attempt but never moves the recommended-next pointer —
-  // only an actual completion does. state.cycleState is left untouched.
-  state.currentSession = null;
-  persist();
-
-  if (cycleCompleted) {
-    promptCycleCompletion();
-  } else {
-    showToast(completed ? "Day logged" : "Day skipped");
-  }
-  renderCurrentView();
+/** The plan's definition for an exercise in the current workout; null for anything added by hand. */
+function planExercise(name) {
+  return PLAN_DAYS[state.currentSession.dayIndex].accessories.find((ex) => exerciseNames(ex).includes(name)) || null;
+}
+function setsOf(name) {
+  return state.currentSession.accessorySets.filter((s) => s.exerciseName === name).sort((a, b) => a.setIndex - b.setIndex);
 }
 
 const actions = {
-  toggleMainSet(index) {
-    const set = state.currentSession.mainSets[index];
-    set.completed = !set.completed;
-    if (set.completed && !set.isAmrap && set.actualReps == null) set.actualReps = set.targetReps;
-    persist();
-    renderCurrentView();
-  },
-  setMainWeight(index, value) {
-    state.currentSession.mainSets[index].weight = value;
-    persist();
-  },
-  setMainReps(index, value) {
-    state.currentSession.mainSets[index].actualReps = value;
-    persist();
-  },
-  toggleSupplementalSet(kind, index) {
-    const set = state.currentSession.supplementalSets[index];
-    set.completed = !set.completed;
-    if (set.completed && set.reps == null) set.reps = set.targetReps;
-    persist();
-    renderCurrentView();
-  },
-  setSupplementalWeight(kind, index, value) {
-    state.currentSession.supplementalSets[index].weight = value;
-    persist();
-  },
-  setSupplementalReps(kind, index, value) {
-    state.currentSession.supplementalSets[index].reps = value;
-    persist();
-  },
-  // Switches the current session's supplemental scheme (e.g. BBB <-> belt
-  // squat on Squat day) — rebuilds supplementalSets fresh for the new type
-  // rather than relabeling in place, since BBB/FSL's weight is calculated
-  // from TM while an alt type's isn't, so the two shapes aren't compatible.
-  setSupplementalType(type) {
-    const session = state.currentSession;
-    if (session.supplementalType === type) return;
-    const day = dayInfo(session.dayIndex);
-    session.supplementalType = type;
-    session.supplementalSets = supplementalSetsForType(type, day, session.weekIndex);
-    persist();
-    renderCurrentView();
-  },
-  toggleAccessorySet(exerciseName, setIndex) {
-    // Defensive: an in-progress session built before an accessory's schema
-    // changed (e.g. a no-set-count item newly getting a checkbox entry)
-    // might not have this entry yet — create it rather than throwing.
-    let entry = state.currentSession.accessorySets.find((s) => s.exerciseName === exerciseName && s.setIndex === setIndex);
-    if (!entry) {
-      entry = { exerciseName, setIndex, weight: null, reps: null, completed: false };
-      state.currentSession.accessorySets.push(entry);
+  startPlanDay(dayIndex, place, done) {
+    const start = () => {
+      state.currentSession = buildPlanSession({ dayIndex, place, plan: state.plan, sessionLogs: state.sessionLogs });
+      persist();
+      done();
+    };
+    const open = state.currentSession;
+    if (open && sessionTouched(open)) {
+      if (open.dayIndex === dayIndex) return done();
+      showModal(
+        `<h2>${PLAN_DAYS[open.dayIndex].name} is still open</h2>
+         <p class="set-meta">You've logged sets in it that aren't saved yet. Finish it first, or discard it to start ${PLAN_DAYS[dayIndex].name}.</p>
+         <div class="btn-row"><button class="btn btn-primary btn-block" id="open-cancel">Go back</button></div>
+         <div class="btn-row"><button class="btn btn-danger btn-block" id="open-discard">Discard it and start ${PLAN_DAYS[dayIndex].name}</button></div>`,
+        (root) => {
+          root.querySelector("#open-cancel").addEventListener("click", closeModal);
+          root.querySelector("#open-discard").addEventListener("click", () => {
+            closeModal();
+            start();
+          });
+        }
+      );
+      return;
     }
+    start();
+  },
+  switchPlace(place) {
+    state.currentSession = switchPlace(state.currentSession, place, state.sessionLogs);
+    persist();
+    renderCurrentView();
+  },
+  togglePlanSet(name, setIndex) {
+    const session = state.currentSession;
+    const sets = setsOf(name);
+    const position = sets.findIndex((s) => s.setIndex === setIndex);
+    const entry = sets[position];
     entry.completed = !entry.completed;
     if (entry.completed) {
-      const prefill = lastAccessoryLog(state.sessionLogs, exerciseName, setIndex);
-      if (entry.weight == null && prefill?.weight != null) entry.weight = prefill.weight;
-      if (entry.reps == null && prefill?.reps != null) entry.reps = prefill.reps;
-      // Superset "b" exercises skip the manual Rest button entirely — the
-      // rest only ever comes after "b", so start it the moment its set is
-      // logged rather than waiting for a separate tap (the "a" exercise
-      // never starts one at all; see accessoryRestControl in today.js).
-      const def = accessoryDefFor(state.currentSession.dayIndex, exerciseName);
-      if (def?.supersetRole === "b") {
-        startRestTimer(state.settings.restTimerSec.superset, `${exerciseName} rest`);
+      const ex = planExercise(name);
+      if (ex) {
+        // Empty boxes log the grey hints that were showing in them.
+        const hint = suggestion(state.sessionLogs, ex, name, session.location);
+        if (entry.weight == null) entry.weight = hint.weight ?? hint.guess;
+        if (entry.reps == null) entry.reps = repsHint(ex, hint, position);
+      }
+      startRestTimer(state.settings.planRestSec[ex?.rest] ?? state.settings.planRestSec.isolation, "rest");
+    } else {
+      delete entry.location;
+    }
+    persist();
+    renderCurrentView();
+  },
+  // Returns the other set indexes it changed, so the screen can update them in place.
+  setPlanValue(name, setIndex, field, value) {
+    const sets = setsOf(name);
+    const at = sets.findIndex((s) => s.setIndex === setIndex);
+    sets[at][field] = value;
+    const changed = [];
+    if (field === "weight") {
+      for (const s of sets.slice(at + 1)) {
+        if (s.completed) continue;
+        s.weight = value;
+        changed.push(s.setIndex);
       }
     }
     persist();
+    return changed;
+  },
+  addPlanSet(name) {
+    const sets = setsOf(name);
+    const last = sets[sets.length - 1];
+    state.currentSession.accessorySets.push({ exerciseName: name, setIndex: last.setIndex + 1, weight: last.weight, reps: null, completed: false, extra: true });
+    persist();
     renderCurrentView();
   },
-  setAccessoryValue(exerciseName, setIndex, field, value) {
-    const entry = state.currentSession.accessorySets.find((s) => s.exerciseName === exerciseName && s.setIndex === setIndex);
-    entry[field] = value;
+  removePlanSet(name, setIndex) {
+    state.currentSession.accessorySets = state.currentSession.accessorySets.filter((s) => !(s.exerciseName === name && s.setIndex === setIndex && s.extra));
     persist();
+    renderCurrentView();
+  },
+  setPlanVariant(oldName, newName) {
+    if (oldName === newName) return;
+    const session = state.currentSession;
+    const { weight } = suggestion(state.sessionLogs, planExercise(newName), newName, session.location);
+    for (const s of setsOf(oldName)) {
+      s.exerciseName = newName;
+      if (!s.completed) s.weight = weight;
+    }
+    persist();
+    renderCurrentView();
+  },
+  stopRest() {
+    cancelRestTimer();
+  },
+  addMetcon() {
+    state.currentSession.accessorySets.push({ exerciseName: METCON_NAME, setIndex: 0, calories: null, kbWeight: null, completed: false });
+    persist();
+    renderCurrentView();
+  },
+  savePlanWorkout() {
+    const session = { ...state.currentSession, completed: true, date: new Date().toISOString() };
+    state.sessionLogs.push(session);
+    if (session.cycleNumber === state.plan.cycleNumber) state.plan = completeSlot(state.plan, session.slot);
+    state.currentSession = null;
+    cancelRestTimer();
+    persist();
+    showOverview();
+    showToast(session.cycleNumber === state.plan.cycleNumber ? "Workout saved" : "Workout saved. New cycle started.");
+    renderCurrentView();
+    window.scrollTo(0, 0);
+  },
+  discardWorkout() {
+    const discard = () => {
+      state.currentSession = null;
+      cancelRestTimer();
+      persist();
+      showOverview();
+      renderCurrentView();
+      window.scrollTo(0, 0);
+    };
+    if (!sessionTouched(state.currentSession)) return discard();
+    showModal(
+      `<h2>Discard this workout?</h2>
+       <p class="set-meta">The sets you've logged in it won't be saved. Your earlier workouts aren't affected.</p>
+       <div class="btn-row"><button class="btn btn-primary btn-block" id="keep-workout">Keep it</button></div>
+       <div class="btn-row"><button class="btn btn-danger btn-block" id="discard-workout">Discard</button></div>`,
+      (root) => {
+        root.querySelector("#keep-workout").addEventListener("click", closeModal);
+        root.querySelector("#discard-workout").addEventListener("click", () => {
+          closeModal();
+          discard();
+        });
+      }
+    );
+  },
+  skipOptionalDay() {
+    state.plan = startNextCycle(state.plan);
+    persist();
+    showToast("Next cycle started");
+    renderCurrentView();
+  },
+  togglePlanDeload() {
+    const isDeload = phaseFor(state.plan.cycleNumber, state.plan.deloadOverride) === "deload";
+    state.plan = { ...state.plan, deloadOverride: !isDeload };
+    if (state.currentSession && !sessionTouched(state.currentSession)) state.currentSession = null;
+    persist();
+    renderCurrentView();
+  },
+  setPlan(partial) {
+    state.plan = { ...state.plan, ...partial };
+    if (state.currentSession && !sessionTouched(state.currentSession)) state.currentSession = null;
+    persist();
+    renderCurrentView();
+  },
+  // Overtime, trades and vacation: marks one date Working or Off.
+  editShift(key) {
+    const pattern = isPatternShift(state.plan, key);
+    const working = isWorking(state.plan, key);
+    const set = (on) => {
+      const shiftOverrides = { ...state.plan.shiftOverrides };
+      if (on === pattern) delete shiftOverrides[key];
+      else shiftOverrides[key] = on ? "on" : "off";
+      closeModal();
+      actions.setPlan({ shiftOverrides });
+    };
+    showModal(
+      `<h2>${new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</h2>
+       <p class="set-meta">Normally ${pattern ? "a shift day" : "a day off"}. Working uses your station weights, Off uses your gym weights. Your workout order doesn't change.</p>
+       <div class="btn-row"><button class="btn btn-block ${working ? "btn-primary" : ""}" id="shift-on">Working${working ? " ✓" : ""}</button>
+       <button class="btn btn-block ${working ? "" : "btn-primary"}" id="shift-off">Off${working ? "" : " ✓"}</button></div>`,
+      (root) => {
+        root.querySelector("#shift-on").addEventListener("click", () => set(true));
+        root.querySelector("#shift-off").addEventListener("click", () => set(false));
+      }
+    );
+  },
+  setPlanRest(category, value) {
+    state.settings.planRestSec[category] = value;
+    persist();
+  },
+  downloadBackup() {
+    downloadFile(readBackup(), "tracker-backup-before-upper-lower.json");
   },
   // A "metcon"-kind accessory (the KB swing/assault bike EMOM) has no
   // sets/completion checkbox of its own — it's done once calories is
@@ -654,18 +673,6 @@ const actions = {
   // call; the bare reference inside resolves to the module-level import.
   startEmomTimer() {
     startEmomTimer();
-  },
-  // Switches which variant (e.g. standing vs seated calf raise) an
-  // accessory slot is logging under for this session — relabels the
-  // existing entries in place, keeping whatever weight/reps/completed
-  // state was already there rather than resetting it.
-  setAccessoryVariant(oldName, newName) {
-    if (oldName === newName) return;
-    state.currentSession.accessorySets = state.currentSession.accessorySets.map((s) =>
-      s.exerciseName === oldName ? { ...s, exerciseName: newName } : s
-    );
-    persist();
-    renderCurrentView();
   },
   // Ad hoc exercise added to just this session, beyond the day's fixed
   // accessory list. Remembers the name in state.customExercises so it shows
@@ -699,47 +706,9 @@ const actions = {
     persist();
     renderCurrentView();
   },
-  // Flips whichever deload status is currently in effect for this cycle
-  // (override if set, else the settings-based parity rule) and pins that as
-  // an explicit override — lasts only for this cycle; see finishDay.
-  toggleDeloadOverride() {
-    const { cycleNumber, deloadOverride } = state.cycleState;
-    const isDeloadNow = effectiveWeekCount(cycleNumber, state.settings, deloadOverride) === 4;
-    state.cycleState = { ...state.cycleState, deloadOverride: !isDeloadNow };
-    persist();
-    renderCurrentView();
-  },
   updateNotes(text) {
     state.currentSession.notes = text;
     persist();
-  },
-  startTimer(seconds, label) {
-    startRestTimer(seconds, label);
-  },
-  completeDay() {
-    finishDay(true);
-  },
-  skipDay() {
-    finishDay(false);
-  },
-  // Starting a day from the picker only drafts a session for it — it does
-  // NOT move the persisted "recommended next" pointer (state.cycleState).
-  // Only actually completing a day does that (see finishDay). So merely
-  // starting, or starting-then-skipping, an out-of-order day leaves the
-  // real recommendation unchanged for next time.
-  chooseDay(dayIndex) {
-    if (dayIndex < 1 || dayIndex > DAY_COUNT) return;
-    if (state.currentSession?.dayIndex === dayIndex) {
-      renderCurrentView();
-      return;
-    }
-    state.currentSession = buildSessionForPosition({
-      dayIndex,
-      weekIndex: state.cycleState.weekIndex,
-      cycleNumber: state.cycleState.cycleNumber,
-    });
-    persist();
-    renderCurrentView();
   },
   viewSessionsForDate(dateKey) {
     const logs = sessionsByDate(state.sessionLogs).get(dateKey) || [];
@@ -775,75 +744,11 @@ const actions = {
     showToast("Workout updated");
     renderCurrentView();
   },
-  setTrainingMax(lift, value) {
-    state.trainingMaxes[lift] = { currentValue: value, updatedAt: new Date().toISOString() };
-    // Bring the in-progress session's still-unlogged weights in line with
-    // the correction immediately, rather than leaving them stale until the
-    // next day builds a fresh session off the new TM. Rebuilds through the
-    // same builders used at session creation (not just percentage * TM)
-    // so BBB's bench/squat weight floor and similar rules still apply.
-    const session = state.currentSession;
-    if (session && !session.completed && session.lift === lift) {
-      const day = dayInfo(session.dayIndex);
-      session.mainSets = mergeRecomputedSets(session.mainSets, mainSetsForWeek(value, session.weekIndex, state.settings.roundingIncrement));
-      if (day.supplemental) {
-        session.supplementalSets = mergeRecomputedSets(
-          session.supplementalSets,
-          supplementalSetsForType(session.supplementalType || day.supplemental, day, session.weekIndex)
-        );
-      }
-    }
-    persist();
-    renderCurrentView();
-  },
-  setCyclePosition(partial) {
-    state.cycleState = { ...state.cycleState, ...partial };
-    state.currentSession = null;
-    persist();
-    renderCurrentView();
-  },
-  resyncCycleFromHistory() {
-    const derived = deriveCycleStateFromHistory(state.sessionLogs, state.settings);
-    const current = state.cycleState;
-    if (derived.dayIndex === current.dayIndex && derived.weekIndex === current.weekIndex && derived.cycleNumber === current.cycleNumber) {
-      showToast("Already matches your logged history");
-      return;
-    }
-    showModal(
-      `<h2>Resync cycle position?</h2>
-       <p class="set-meta">Computed from the most recent workout you actually completed (skips ignored).</p>
-       <div class="bw-row"><span>Current</span><span>Day ${current.dayIndex} · Week ${current.weekIndex} · Cycle ${current.cycleNumber}</span></div>
-       <div class="bw-row"><span>From history</span><span>Day ${derived.dayIndex} · Week ${derived.weekIndex} · Cycle ${derived.cycleNumber}</span></div>
-       <div class="btn-row"><button class="btn btn-primary btn-block" id="resync-confirm">Use this</button></div>
-       <div class="btn-row"><button class="btn btn-block" id="resync-cancel">Cancel</button></div>`,
-      (root) => {
-        root.querySelector("#resync-confirm").addEventListener("click", () => {
-          // Resyncing to ground truth also clears any manual deload
-          // override — it's cycle-specific and this may now be a different
-          // cycle than the one it was set for.
-          state.cycleState = { ...derived, deloadOverride: null };
-          state.currentSession = null;
-          persist();
-          closeModal();
-          renderCurrentView();
-        });
-        root.querySelector("#resync-cancel").addEventListener("click", closeModal);
-      }
-    );
-  },
   setSetting(key, value) {
     state.settings[key] = value;
     persist();
     if (key === "theme") applyTheme();
     renderCurrentView();
-  },
-  setTmIncrement(lift, value) {
-    state.settings.tmIncrements[lift] = value;
-    persist();
-  },
-  setRestTimerSec(category, value) {
-    state.settings.restTimerSec[category] = value;
-    persist();
   },
   addBodyweightEntry(date, weight) {
     state.bodyweightEntries.push({ date, weight });
@@ -877,15 +782,7 @@ const actions = {
     renderCurrentView();
   },
   exportJSON() {
-    const blob = new Blob([exportStateJSON(state)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `531-tracker-export-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    downloadFile(exportStateJSON(state), `531-tracker-export-${new Date().toISOString().slice(0, 10)}.json`);
   },
   importJSON(text) {
     try {

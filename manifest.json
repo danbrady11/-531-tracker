@@ -1,7 +1,7 @@
 {
   "name": "5/3/1 Tracker",
   "short_name": "5/3/1",
-  "description": "Personal 5/3/1 training tracker on a 6-day rolling cycle.",
+  "description": "Personal training tracker on a 9-day upper/lower plan.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

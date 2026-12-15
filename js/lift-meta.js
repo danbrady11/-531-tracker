@@ -18,3 +18,9 @@ export const NON_LIFT_DAY_META = {
   accessory: { label: "Accessory", colorVar: "--warn" },
 };
 export const NON_LIFT_COLOR_VAR = "--text-muted";
+
+// Upper and lower days of the live plan.
+export const PLAN_REGION_META = {
+  upper: { label: "Upper", colorVar: "--indigo" },
+  lower: { label: "Lower", colorVar: "--pink" },
+};

@@ -849,3 +849,62 @@ canvas.chart-canvas[hidden] {
   z-index: 60;
   box-shadow: var(--shadow);
 }
+
+/* --- 9-day upper/lower plan --- */
+.up { color: var(--success); font-weight: 600; }
+.warn { color: var(--warn); font-weight: 600; }
+.bw-row > span:last-child { text-align: right; }
+.bw-row { gap: 12px; }
+.notice { border-color: var(--warn); }
+.place-pills { display: flex; gap: 8px; justify-content: center; margin: 14px 0; }
+.place-pills .pill-tab { min-height: 44px; min-width: 96px; }
+.plan-title { margin: 0; font-size: 1.6rem; }
+.plan-tip { text-align: center; margin: 0 0 14px; }
+
+.strip-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.strip-head h3 { margin: 0; }
+.strip { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+.strip-cell { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 4px 0; border: none; background: none; min-width: 0; }
+.strip-date { font-size: 0.75rem; color: var(--text-muted); line-height: 1.5; }
+.strip-cell.today .strip-date { color: var(--accent-text); background: var(--accent); border-radius: 999px; padding: 0 6px; font-weight: 700; }
+.strip-box { width: 100%; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); font-size: 0.82rem; font-weight: 700; color: var(--text-muted); }
+.strip-cell.upper .strip-box { color: var(--indigo); }
+.strip-cell.lower .strip-box { color: var(--pink); }
+.strip-cell.next .strip-box { border: 2px solid currentColor; }
+.strip-cell.done .strip-box { background: var(--success-bg); color: var(--success); }
+.strip-bar { width: 100%; height: 4px; border-radius: 2px; }
+.strip-cell.working .strip-bar { background: var(--warn); }
+.strip-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 0.8rem; color: var(--text-muted); }
+.strip-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend-bar { display: inline-block; width: 14px; height: 4px; border-radius: 2px; background: var(--warn); }
+.deload-toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 0.9rem; color: var(--text-muted); }
+.deload-toggle input { width: 20px; height: 20px; }
+
+.plan-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.plan-head h2 { margin: 0; font-size: 1.1rem; }
+.plan-target { font-size: 0.88rem; color: var(--text-muted); white-space: nowrap; }
+.plan-status { font-size: 0.88rem; color: var(--text-muted); margin: 4px 0 8px; }
+.plan-status.up { color: var(--success); }
+.plan-card .accessory-cue { margin: 0 0 8px; }
+.plan-card .pill-tabs { margin-bottom: 8px; }
+.plan-set { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+.plan-set-num { width: 16px; font-size: 0.85rem; color: var(--text-muted); }
+.plan-set .set-input { height: 44px; }
+.plan-weight { width: 78px; }
+.plan-reps { width: 58px; }
+.plan-set input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.plan-unit { font-size: 0.85rem; color: var(--text-muted); white-space: nowrap; }
+.plan-tail { flex: 1; display: flex; align-items: center; min-width: 0; }
+.btn-x { width: 36px; height: 44px; border: none; background: none; color: var(--text-muted); font-size: 0.95rem; padding: 0; }
+.plan-actions { display: flex; gap: 8px; margin-top: 8px; }
+.plan-actions .btn { min-height: 44px; }
+.warmup { margin-top: 8px; }
+
+.muscle-row { display: grid; grid-template-columns: 88px minmax(0, 1fr) 72px; gap: 10px; align-items: center; padding: 5px 0; font-size: 0.9rem; }
+.muscle-track { height: 10px; border-radius: 5px; background: var(--border); overflow: hidden; }
+.muscle-track > span { display: block; height: 100%; border-radius: 5px; }
+.muscle-count { text-align: right; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.btn:disabled { opacity: 0.5; }
+.field-row .field { min-width: 0; }
+.field-row .field input, .field-row .field select { width: 100%; min-width: 0; }
+.plan-set .set-check:not(.done) { border-color: var(--text-muted); }

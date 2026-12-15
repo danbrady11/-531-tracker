@@ -1,16 +1,12 @@
-import { LIFTS } from "../calc.js";
-import { effectiveWeekCount } from "../state.js";
-import { DAY_COUNT, dayInfo } from "../program.js";
+import { SCHEDULE, PLAN_DAYS, nextSlot, blockPosition, phaseFor } from "../plan.js";
+import { readBackup } from "../storage.js";
 
-const LIFT_LABELS = { squat: "Squat", bench: "Bench", deadlift: "Deadlift", press: "Press" };
-
-const REST_TIMER_CATEGORIES = [
-  { key: "main", label: "Main lift" },
-  { key: "bbb", label: "BBB" },
-  { key: "deadliftBackoff", label: "Deadlift back-off" },
-  { key: "compound", label: "Compound accessory" },
-  { key: "isolation", label: "Isolation accessory" },
-  { key: "superset", label: "Superset (after \"b\")" },
+const REST_LABELS = [
+  ["heavy", "Squat, RDL"],
+  ["press", "Presses, pull-ups"],
+  ["compound", "Rows, pulldown, dips, split squat"],
+  ["isolation", "Arms, flys, leg machines"],
+  ["small", "Raises, calves, abs"],
 ];
 
 function syncStatusLabel(sync) {
@@ -24,114 +20,54 @@ export function renderSettings(root, ctx) {
   const { state, sync } = ctx;
   const s = state.settings;
 
-  const tmTiles = LIFTS.map((lift) => {
-    const tm = state.trainingMaxes[lift];
-    return `
-      <div class="tm-tile">
-        <div class="tm-tile-name">${LIFT_LABELS[lift]}</div>
-        <input class="set-input tm-tile-value" style="width:100%;font-size:1.1rem;" type="number" step="5"
-          value="${tm.currentValue}" data-action="edit-tm" data-lift="${lift}" />
-        <div class="set-meta">+${s.tmIncrements[lift]} lb / cycle</div>
-      </div>`;
-  }).join("");
+  const { plan } = state;
+  const next = nextSlot(plan);
+  const phase = { ramp: "first cycle, one less set per exercise", hard: `building cycle ${blockPosition(plan.cycleNumber)} of 5`, deload: "deload" }[phaseFor(plan.cycleNumber, plan.deloadOverride)];
 
   root.innerHTML = `
     <div class="card">
-      <h3>Training Maxes</h3>
-      <div class="tm-grid">${tmTiles}</div>
-    </div>
-
-    <div class="card">
-      <h3>Cycle position</h3>
+      <h3>Your plan</h3>
+      <div class="field">
+        <label for="plan-start">First shift day of a cycle (day 1)</label>
+        <input type="date" id="plan-start" value="${plan.startDate}" />
+      </div>
       <div class="field-row">
         <div class="field">
-          <label>Up next</label>
-          <select class="set-input" style="width:100%" data-action="edit-day">
-            ${Array.from({ length: DAY_COUNT }, (_, i) => i + 1)
-              .map((i) => `<option value="${i}" ${i === state.cycleState.dayIndex ? "selected" : ""}>${dayInfo(i).name}</option>`)
-              .join("")}
+          <label for="plan-next">Up next</label>
+          <select id="plan-next">
+            ${SCHEDULE.filter((x) => x.day).map((x) => `<option value="${x.slot}" ${x.slot === next.slot ? "selected" : ""}>Day ${x.slot}: ${PLAN_DAYS[x.day].name}</option>`).join("")}
           </select>
         </div>
         <div class="field">
-          <label>Week (1–4)</label>
-          <input class="set-input" style="width:100%" type="number" min="1" max="4" value="${state.cycleState.weekIndex}" data-action="edit-week" />
+          <label for="plan-cycle">Cycle number</label>
+          <input id="plan-cycle" type="number" inputmode="numeric" min="1" value="${plan.cycleNumber}" />
         </div>
       </div>
-      <div class="set-meta">Cycle number: ${state.cycleState.cycleNumber} · ${
-        effectiveWeekCount(state.cycleState.cycleNumber, s, state.cycleState.deloadOverride) === 4
-          ? "this cycle ends with a deload (week 4)"
-          : "this cycle skips deload — ends after week 3"
-      }</div>
-      <div class="btn-row">
-        <button class="btn btn-sm" data-action="resync-cycle">Resync from history</button>
-      </div>
-      <div class="set-meta">Recomputes this from the most recent workout you actually completed — use it if this ever looks off.</div>
+      <div class="set-meta">Now: ${phase}. For overtime or time off, tap a day on the Today screen instead of changing the date here.</div>
     </div>
 
     <div class="card">
-      <h3>Program settings</h3>
-      <div class="field">
-        <label style="display:flex;align-items:center;gap:10px;flex-direction:row;">
-          <input type="checkbox" style="width:20px;height:20px;" ${s.deloadOnEvenCyclesOnly ? "checked" : ""} data-action="setting-checkbox" data-key="deloadOnEvenCyclesOnly" />
-          Deload on even cycles only
-        </label>
-        <div class="set-meta">Even cycles (2, 4, 6…) get the week-4 deload; odd cycles end after week 3. Uncheck to deload every cycle instead.</div>
-      </div>
+      <h3>App</h3>
       <div class="field-row">
         <div class="field">
-          <label>Bar weight (lb)</label>
-          <input class="set-input" style="width:100%" type="number" step="5" value="${s.barWeight}" data-action="setting" data-key="barWeight" />
+          <label for="bar-weight">Bar weight (lb)</label>
+          <input id="bar-weight" type="number" step="5" value="${s.barWeight}" data-action="setting" data-key="barWeight" />
         </div>
         <div class="field">
-          <label>Round down to (lb)</label>
-          <input class="set-input" style="width:100%" type="number" step="0.5" value="${s.roundingIncrement}" data-action="setting" data-key="roundingIncrement" />
+          <label for="theme">Theme</label>
+          <select id="theme" data-action="setting" data-key="theme">
+            <option value="system" ${s.theme === "system" ? "selected" : ""}>System</option>
+            <option value="light" ${s.theme === "light" ? "selected" : ""}>Light</option>
+            <option value="dark" ${s.theme === "dark" ? "selected" : ""}>Dark</option>
+          </select>
         </div>
-      </div>
-      <div class="field-row">
-        <div class="field">
-          <label>BBB percentage of TM (%)</label>
-          <input class="set-input" style="width:100%" type="number" step="5" value="${Math.round(s.bbbPercentage * 100)}" data-action="setting-pct" data-key="bbbPercentage" />
-        </div>
-        <div class="field">
-          <label>Deadlift back-off percentage of TM (%)</label>
-          <input class="set-input" style="width:100%" type="number" step="5" value="${Math.round(s.deadliftBackoffPercentage * 100)}" data-action="setting-pct" data-key="deadliftBackoffPercentage" />
-        </div>
-      </div>
-      <div class="field">
-        <label>Theme</label>
-        <select data-action="setting" data-key="theme">
-          <option value="system" ${s.theme === "system" ? "selected" : ""}>System</option>
-          <option value="light" ${s.theme === "light" ? "selected" : ""}>Light</option>
-          <option value="dark" ${s.theme === "dark" ? "selected" : ""}>Dark</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="card">
-      <h3>TM increments per cycle (lb)</h3>
-      <div class="field-row">
-        ${LIFTS.map(
-          (lift) => `
-          <div class="field">
-            <label>${LIFT_LABELS[lift]}</label>
-            <input class="set-input" style="width:100%" type="number" step="2.5" value="${s.tmIncrements[lift]}" data-action="setting-tm-inc" data-lift="${lift}" />
-          </div>`
-        ).join("")}
       </div>
     </div>
 
     <div class="card">
       <h3>Rest timers (sec)</h3>
-      <div class="set-meta" style="margin-bottom:8px;">How long each Rest button counts down. Superset rest only ever starts automatically, after a "b" exercise's set is logged.</div>
-      <div class="field-row">
-        ${REST_TIMER_CATEGORIES.map(
-          ({ key, label }) => `
-          <div class="field">
-            <label>${label}</label>
-            <input class="set-input" style="width:100%" type="number" step="5" value="${s.restTimerSec[key]}" data-action="setting-rest" data-category="${key}" />
-          </div>`
-        ).join("")}
-      </div>
+      <div class="set-meta" style="margin-bottom:8px;">Starts by itself when you check off a set.</div>
+      ${REST_LABELS.map(([key, label]) => `<div class="bw-row" style="align-items:center;"><label for="rest-${key}">${label}</label><input class="set-input" style="width:80px" id="rest-${key}" type="number" step="15" min="0" value="${s.planRestSec[key]}" data-action="plan-rest" data-category="${key}" /></div>`).join("")}
     </div>
 
     <div class="card">
@@ -171,6 +107,7 @@ export function renderSettings(root, ctx) {
       <div class="btn-row">
         <button class="btn btn-block" data-action="export-json">Export JSON</button>
       </div>
+      ${readBackup() ? `<div class="btn-row"><button class="btn btn-block" data-action="download-backup">Download backup from before this plan</button></div>` : ""}
       <div class="btn-row">
         <label class="btn btn-block" style="cursor:pointer;">
           Import JSON
@@ -180,33 +117,21 @@ export function renderSettings(root, ctx) {
     </div>
   `;
 
-  root.querySelectorAll('[data-action="edit-tm"]').forEach((el) =>
-    el.addEventListener("change", () => ctx.actions.setTrainingMax(el.dataset.lift, Number(el.value)))
+  root.querySelector("#plan-start").addEventListener("change", (e) => e.target.value && ctx.actions.setPlan({ startDate: e.target.value }));
+  root.querySelector("#plan-next").addEventListener("change", (e) =>
+    ctx.actions.setPlan({ doneSlots: SCHEDULE.filter((x) => x.day && x.slot < Number(e.target.value)).map((x) => x.slot) })
   );
-  root.querySelector('[data-action="edit-day"]')?.addEventListener("change", (e) =>
-    ctx.actions.setCyclePosition({ dayIndex: Number(e.target.value) })
+  root.querySelector("#plan-cycle").addEventListener("change", (e) =>
+    ctx.actions.setPlan({ cycleNumber: Math.max(1, Math.round(Number(e.target.value)) || 1), deloadOverride: null })
   );
-  root.querySelector('[data-action="edit-week"]')?.addEventListener("change", (e) =>
-    ctx.actions.setCyclePosition({ weekIndex: Number(e.target.value) })
+  root.querySelectorAll('[data-action="plan-rest"]').forEach((el) =>
+    el.addEventListener("change", () => ctx.actions.setPlanRest(el.dataset.category, Math.max(0, Number(el.value) || 0)))
   );
-  root.querySelector('[data-action="resync-cycle"]')?.addEventListener("click", () => ctx.actions.resyncCycleFromHistory());
+  root.querySelector('[data-action="download-backup"]')?.addEventListener("click", () => ctx.actions.downloadBackup());
 
   root.querySelectorAll('[data-action="setting"]').forEach((el) =>
     el.addEventListener("change", () => ctx.actions.setSetting(el.dataset.key, el.type === "number" ? Number(el.value) : el.value))
   );
-  root.querySelectorAll('[data-action="setting-pct"]').forEach((el) =>
-    el.addEventListener("change", () => ctx.actions.setSetting(el.dataset.key, Number(el.value) / 100))
-  );
-  root.querySelectorAll('[data-action="setting-tm-inc"]').forEach((el) =>
-    el.addEventListener("change", () => ctx.actions.setTmIncrement(el.dataset.lift, Number(el.value)))
-  );
-  root.querySelectorAll('[data-action="setting-rest"]').forEach((el) =>
-    el.addEventListener("change", () => ctx.actions.setRestTimerSec(el.dataset.category, Number(el.value)))
-  );
-  root.querySelectorAll('[data-action="setting-checkbox"]').forEach((el) =>
-    el.addEventListener("change", () => ctx.actions.setSetting(el.dataset.key, el.checked))
-  );
-
   root.querySelector('[data-action="sync-generate"]')?.addEventListener("click", () => ctx.actions.generateAndLinkSyncCode());
   root.querySelector('[data-action="sync-link"]')?.addEventListener("click", () => {
     const val = root.querySelector("#sync-code-input")?.value || "";

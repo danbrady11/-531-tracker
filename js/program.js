@@ -1,4 +1,10 @@
-// Static description of the 6-session Push/Pull/Legs rotation. Day numbers
+import { PLAN_DAYS } from "./plan.js";
+
+// RETIRED PROGRAMS ONLY. The live program is the 9-day upper/lower plan in
+// plan.js (day numbers 21-24). Everything below is kept so that workouts
+// logged under the older programs keep their names, exercises and editor.
+//
+// Days 1-6: the 6-session Push/Pull/Legs rotation, live until December 2026. Day numbers
 // are 1-6: Pull A, Bench (Push A), Squat (Legs A), Pull B, Press (Push B),
 // Deadlift (Legs B) — each main-lift day is just named for its lift, since
 // each lift only appears once; only Pull A/B need the A/B suffix. The
@@ -290,7 +296,7 @@ export const DAY_COUNT = 6;
 export const WEEK_COUNT = 4;
 
 export function dayInfo(dayIndex) {
-  return DAYS[dayIndex] || LEGACY_DAYS[dayIndex];
+  return PLAN_DAYS[dayIndex] || DAYS[dayIndex] || LEGACY_DAYS[dayIndex];
 }
 
 /**

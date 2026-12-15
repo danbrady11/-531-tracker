@@ -1,5 +1,6 @@
 import { LIFTS } from "./calc.js";
 import { lastAccessoryLog } from "./state.js";
+import { defaultPlan, DEFAULT_PLAN_REST, PROGRAM_ID } from "./plan.js";
 
 // The dedicated index the Accessory day used while it was an optional
 // "bonus" session (started on demand, outside the rotation) — now that the
@@ -10,6 +11,9 @@ import { lastAccessoryLog } from "./state.js";
 const OLD_BONUS_ACCESSORY_DAY_INDEX = 8;
 
 const STORAGE_KEY = "531-tracker-state-v1";
+// A one-time, untouched copy of everything as it was just before the
+// upper/lower plan took over. Downloadable from Settings.
+const BACKUP_KEY = "531-tracker-backup-before-upper-lower";
 
 function defaultState() {
   return {
@@ -28,6 +32,8 @@ function defaultState() {
       // live day now that supersets are gone, but still readable if any old
       // synced/exported state carries a customized value.
       restTimerSec: { main: 180, bbb: 90, deadliftBackoff: 120, compound: 90, isolation: 60, superset: 60 },
+      // Rest between sets for the upper/lower plan (see plan.js).
+      planRestSec: { ...DEFAULT_PLAN_REST },
       theme: "system", // 'system' | 'light' | 'dark'
       // When true (the default), only even-numbered cycles (2, 4, 6, ...) run
       // a week-4 deload; odd-numbered cycles end after week 3 and roll
@@ -49,6 +55,10 @@ function defaultState() {
     // only advances once all four are in it (see advanceCycle in state.js);
     // reset to empty the moment it does.
     cycleState: { dayIndex: 1, weekIndex: 1, cycleNumber: 1, deloadOverride: null, mainLiftsCompleted: [] },
+    // Position in the live 9-day upper/lower plan (see plan.js). cycleState
+    // and trainingMaxes above belong to the retired 5/3/1 programs and are
+    // kept as they were, never read by the live plan.
+    plan: defaultPlan(),
     sessionLogs: [],
     bodyweightEntries: [],
     // Rehab/recovery modality log: { id, date, modality, minutes }. modality
@@ -297,7 +307,10 @@ export function migrate(state) {
     settings: { ...base.settings, ...(state.settings || {}) },
     trainingMaxes: { ...base.trainingMaxes, ...(state.trainingMaxes || {}) },
     cycleState: { ...base.cycleState, ...(state.cycleState || {}) },
+    // Cloud sync drops empty arrays/objects, so these must refill here.
+    plan: { ...base.plan, ...(state.plan || {}) },
   };
+  merged.settings.planRestSec = { ...base.settings.planRestSec, ...(state.settings?.planRestSec || {}) };
   merged.settings.tmIncrements = { ...base.settings.tmIncrements, ...(state.settings?.tmIncrements || {}) };
   merged.settings.restTimerSec = { ...base.settings.restTimerSec, ...(state.settings?.restTimerSec || {}) };
   // Superseded by deloadOnEvenCyclesOnly (with flipped parity) — drop the
@@ -459,11 +472,47 @@ export function migrate(state) {
   return merged;
 }
 
+/**
+ * Clears a workout left in progress under an older program, since it can't be
+ * continued in this one. If any set was already checked off it is kept: it
+ * moves into the history as a finished workout instead of being dropped.
+ * Finished workouts are never touched.
+ */
+export function retireOldSession(state) {
+  const session = state.currentSession;
+  if (!session || session.program === PROGRAM_ID) return state;
+  const worked = [...(session.mainSets || []), ...(session.supplementalSets || []), ...(session.accessorySets || [])].some((s) => s.completed);
+  return {
+    ...state,
+    currentSession: null,
+    sessionLogs: worked ? [...state.sessionLogs, { ...session, completed: true }] : state.sessionLogs,
+  };
+}
+
+/** Saves the pre-plan copy once. Never overwrites an existing one. */
+export function backupBeforePlan(rawState) {
+  if (!rawState || rawState.plan || !rawState.sessionLogs?.length) return;
+  try {
+    if (!localStorage.getItem(BACKUP_KEY)) localStorage.setItem(BACKUP_KEY, JSON.stringify(rawState));
+  } catch (err) {
+    console.error("Could not save the backup copy", err);
+  }
+}
+export function readBackup() {
+  return localStorage.getItem(BACKUP_KEY);
+}
+
+/** Any saved state, from any version of the app, made ready to use. */
+export function prepareState(rawState) {
+  backupBeforePlan(rawState);
+  return retireOldSession(migrate(rawState));
+}
+
 export function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultState();
-    return migrate(JSON.parse(raw));
+    return prepareState(JSON.parse(raw));
   } catch (err) {
     console.error("Failed to load state, resetting.", err);
     return defaultState();
@@ -479,6 +528,5 @@ export function exportStateJSON(state) {
 }
 
 export function importStateJSON(json) {
-  const parsed = JSON.parse(json);
-  return migrate(parsed);
+  return prepareState(JSON.parse(json));
 }
