@@ -51,6 +51,7 @@ export const PLAN_DAYS = {
       { name: "Squat", sets: 4, lo: 6, hi: 10, start: 245, step: 5, barbell: true, rest: "heavy" },
       { ...LEG_CURL, sets: 5 },
       LEG_EXTENSION,
+      { name: "Hip adduction", sets: 3, lo: 12, hi: 15, step: 10, type: "machine", rest: "isolation", cue: "Control the stretch at the open position." },
       CALF,
     ],
   },
@@ -391,8 +392,8 @@ export function planWarmup(weight, barWeight) {
 
 // --- Sets per muscle -------------------------------------------------------------
 
-export const MUSCLES = ["Chest", "Back", "Side delts", "Biceps", "Triceps", "Quads", "Hamstrings", "Calves", "Rear delts", "Abs"];
-export const LOWER_MUSCLES = new Set(["Quads", "Hamstrings", "Calves"]);
+export const MUSCLES = ["Chest", "Back", "Side delts", "Biceps", "Triceps", "Quads", "Hamstrings", "Adductors", "Calves", "Rear delts", "Abs"];
+export const LOWER_MUSCLES = new Set(["Quads", "Hamstrings", "Adductors", "Calves"]);
 const CREDIT = {
   "Incline DB press": { Chest: 1, Triceps: 0.5 },
   "Bench press": { Chest: 1, Triceps: 0.5 },
@@ -413,6 +414,7 @@ const CREDIT = {
   "Bulgarian split squat": { Quads: 1 },
   "Machine leg curl": { Hamstrings: 1 },
   RDL: { Hamstrings: 1 },
+  "Hip adduction": { Adductors: 1 },
   "Standing calf raise": { Calves: 1 },
   "Seated calf raise": { Calves: 1 },
   "Reverse pec deck / cable reverse fly": { "Rear delts": 1 },
