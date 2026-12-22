@@ -74,8 +74,8 @@ export const PLAN_DAYS = {
     name: "Lower B", short: "LB", kind: "plan", region: "lower", lift: null, supplemental: null,
     accessories: [
       { name: "RDL", sets: 4, lo: 6, hi: 10, start: 245, step: 10, barbell: true, rest: "heavy" },
-      LEG_CURL,
       { name: "Bulgarian split squat", sets: 3, lo: 8, hi: 12, perLeg: true, start: 45, step: 5, rest: "compound", cue: "Stay upright, knee over toes. Weaker leg first." },
+      LEG_CURL,
       LEG_EXTENSION,
       CALF,
     ],
