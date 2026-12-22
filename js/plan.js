@@ -68,6 +68,7 @@ export const PLAN_DAYS = {
       { name: "Rope pushdown", sets: 3, lo: 10, hi: 15, step: 10, type: "machine", rest: "isolation" },
       { name: "Hammer curls", sets: 3, lo: 10, hi: 12, start: 30, step: 5, rest: "isolation" },
       { name: "Shrugs (straps)", label: "Shrugs", sets: 3, lo: 12, hi: 15, step: 10, rest: "isolation", variants: ["Shrugs (straps)", "Dumbbell shrugs"] },
+      { name: "Hip thrust", sets: 3, lo: 8, hi: 12, start: 185, step: 10, barbell: true, rest: "compound", stationOnly: true, cue: "Ribs down, pause 1 second at the top. Don't arch your low back." },
       CRUNCH,
     ],
   },
@@ -75,7 +76,7 @@ export const PLAN_DAYS = {
     name: "Lower B", short: "LB", kind: "plan", region: "lower", lift: null, supplemental: null,
     accessories: [
       { name: "RDL", sets: 4, lo: 6, hi: 10, start: 245, step: 10, barbell: true, rest: "heavy" },
-      { name: "Bulgarian split squat", sets: 3, lo: 8, hi: 12, perLeg: true, start: 45, step: 5, rest: "compound", cue: "Stay upright, knee over toes. Weaker leg first." },
+      { name: "Hack squat", sets: 3, lo: 8, hi: 12, step: 10, type: "machine", rest: "compound", cue: "Feet low to middle, full depth, hips and low back on the pad." },
       LEG_CURL,
       LEG_EXTENSION,
       CALF,
@@ -413,7 +414,8 @@ const CREDIT = {
   "Rope pushdown": { Triceps: 1 },
   Squat: { Quads: 1 },
   "Leg extension": { Quads: 1 },
-  "Bulgarian split squat": { Quads: 1 },
+  "Hack squat": { Quads: 1 },
+  "Bulgarian split squat": { Quads: 1 }, // no longer programmed; keeps logged sets counting
   "Machine leg curl": { Hamstrings: 1 },
   RDL: { Hamstrings: 1 },
   "Hip adduction": { Adductors: 1 },
