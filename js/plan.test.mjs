@@ -26,7 +26,7 @@ const next = (logs, e = INCLINE, place = "station") => P.suggestion(logs, e, e.n
 // --- program -------------------------------------------------------------------
 
 test("planned sets per muscle for a full cycle match the plan", () => {
-  assert.deepEqual(P.plannedSets(), { Chest: 22, Back: 24, "Side delts": 19, Biceps: 24, Triceps: 24, Quads: 15, Hamstrings: 13, Adductors: 3, Calves: 10, "Rear delts": 12, Abs: 12 });
+  assert.deepEqual(P.plannedSets(), { Chest: 22, Back: 24, "Side delts": 25, Biceps: 24, Triceps: 24, Quads: 15, Hamstrings: 13, Adductors: 3, Calves: 10, "Rear delts": 12, Abs: 12 });
 });
 test("cable crunches are only ever at the station", () => {
   for (const d of [P.UPPER_A, P.UPPER_B]) {
