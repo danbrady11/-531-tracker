@@ -234,3 +234,20 @@ test("exercise history joins the old barbell lifts and leaves out deloads", () =
   const h = P.exerciseHistory([old(1, 235, 9, 1), old(4, 155, 5, 2), log("Bench press", [[205, 10]]), log("Bench press", [[100, 5]], { phase: "deload" })]).get("Bench press");
   assert.deepEqual(h.map((e) => e.e1rm), [306, 273]);
 });
+
+test("hip adduction is optional on Lower B: left out until added, and never planned", () => {
+  const session = P.buildPlanSession({ dayIndex: P.LOWER_B, place: "gym", plan: plan(), sessionLogs: [] });
+  const has = (s) => s.accessorySets.filter((x) => x.exerciseName === "Hip adduction").length;
+  assert.equal(has(session), 0);
+  assert.equal(P.plannedSets().Adductors, 3, "only Lower A counts as planned");
+  const logs = [log("Hip adduction", [[100, 15], [100, 15], [100, 15]], { dayIndex: P.LOWER_A, location: "gym" })];
+  const added = P.addOptional(session, "Hip adduction", logs);
+  assert.equal(has(added), 3);
+  assert.equal(added.accessorySets.at(-1).weight, 110, "uses Lower A's progress");
+  assert.equal(P.optionalFor(added).length, 0);
+  assert.equal(has(P.addOptional(added, "Hip adduction", logs)), 3, "can't be added twice");
+  assert.equal(has(P.switchPlace(session, "station", logs)), 0, "switching places doesn't add it");
+  const lowerA = P.buildPlanSession({ dayIndex: P.LOWER_A, place: "gym", plan: plan(), sessionLogs: [] });
+  assert.equal(has(lowerA), 3);
+  assert.equal(P.optionalFor(lowerA).length, 0);
+});

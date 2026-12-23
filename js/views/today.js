@@ -4,7 +4,7 @@ import {
   PLAN_DAYS, PLAN_DAY_ORDER, SCHEDULE, OPTIONAL_SLOT, CYCLE_DAYS, METCON_NAME,
   dateKey, daysBetween, calendarPosition, dateOfSlot, isWorking, placeFor, periodOfCycle,
   phaseFor, cycleLabel, setsForPhase, nextSlot, slotForDay, legNotice,
-  exercisesFor, exerciseNames, displayName, suggestion, estimateMinutes, planWarmup, sessionTouched,
+  exercisesFor, optionalFor, exerciseNames, displayName, suggestion, estimateMinutes, planWarmup, sessionTouched,
 } from "../plan.js";
 
 export function escapeHtml(s) {
@@ -267,6 +267,7 @@ function exerciseCard(ex, session, state) {
     <div class="plan-actions">
       <button class="btn btn-sm" data-action="add-set" data-exercise="${escapeHtml(name)}">+ Set</button>
       ${ex.barbell ? `<button class="btn btn-sm btn-ghost" data-action="warmup">Warm-up</button>` : ""}
+      ${ex.optional ? `<button class="btn btn-sm btn-ghost" data-action="remove-ad-hoc" data-exercise="${escapeHtml(name)}">Remove</button>` : ""}
     </div>
     ${ex.barbell ? `<div class="warmup" hidden></div>` : ""}
   </section>`;
@@ -319,6 +320,7 @@ function renderWorkout(root, ctx) {
     ${metconCard(session, state.sessionLogs)}
     <div class="card">
       <h3>Add something</h3>
+      ${optionalFor(session).map((ex) => `<button class="btn btn-sm" data-action="add-optional" data-exercise="${escapeHtml(ex.name)}" style="margin-bottom:12px;">Add ${escapeHtml(displayName(ex).toLowerCase())}</button>`).join("")}
       ${day.region === "upper" && !hasMetcon ? `<button class="btn btn-sm" data-action="add-metcon" style="margin-bottom:12px;">Add metcon</button>` : ""}
       ${custom.length ? `<div class="field"><label for="add-known">From your list</label><select id="add-known" data-action="add-known-exercise"><option value="">Choose…</option>${custom.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("")}</select></div>` : ""}
       <div style="display:flex;gap:8px;"><input class="set-input" style="flex:1;text-align:left;padding:0 12px;" type="text" id="new-exercise-name" placeholder="New exercise name" aria-label="New exercise name" /><button class="btn btn-sm" data-action="add-new-exercise">Add</button></div>
@@ -343,6 +345,7 @@ function renderWorkout(root, ctx) {
   on("set-variant", "click", (el) => actions.setPlanVariant(el.dataset.old, el.dataset.new));
   on("remove-ad-hoc", "click", (el) => actions.removeAdHocExercise(el.dataset.exercise));
   on("add-metcon", "click", () => actions.addMetcon());
+  on("add-optional", "click", (el) => actions.addOptional(el.dataset.exercise));
   on("start-emom", "click", () => actions.startEmomTimer());
   on("metcon-value", "change", (el) => actions.setMetconValue(el.dataset.exercise, el.dataset.field, el.value === "" ? null : Number(el.value)));
   on("add-known-exercise", "change", (el) => el.value && actions.addAdHocExercise(el.value));

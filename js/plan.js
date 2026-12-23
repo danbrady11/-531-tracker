@@ -27,6 +27,7 @@ const REVERSE_FLY = { name: "Reverse pec deck / cable reverse fly", label: "Reve
 const CRUNCH = { name: "Cable crunch", sets: 4, lo: 10, hi: 15, step: 10, type: "machine", rest: "small", stationOnly: true };
 const LEG_CURL = { name: "Machine leg curl", label: "Leg curl", sets: 4, lo: 10, hi: 15, step: 10, type: "machine", rest: "isolation", cue: "Use the seated one if there's a choice." };
 const LEG_EXTENSION = { name: "Leg extension", sets: 4, lo: 10, hi: 15, step: 10, type: "machine", rest: "isolation" };
+const HIP_ADDUCTION = { name: "Hip adduction", sets: 3, lo: 12, hi: 15, step: 10, type: "machine", rest: "isolation", cue: "Control the stretch at the open position." };
 const CALF = { name: "Standing calf raise", sets: 5, lo: 10, hi: 15, step: 10, type: "machine", rest: "small", variants: ["Standing calf raise", "Seated calf raise"], cue: "Knees straight, full stretch at the bottom." };
 
 export const PLAN_DAYS = {
@@ -51,7 +52,7 @@ export const PLAN_DAYS = {
       { name: "Squat", sets: 4, lo: 6, hi: 10, start: 245, step: 5, barbell: true, rest: "heavy" },
       { ...LEG_CURL, sets: 5 },
       LEG_EXTENSION,
-      { name: "Hip adduction", sets: 3, lo: 12, hi: 15, step: 10, type: "machine", rest: "isolation", cue: "Control the stretch at the open position." },
+      HIP_ADDUCTION,
       CALF,
       { ...LATERAL, sets: 3 },
     ],
@@ -79,6 +80,7 @@ export const PLAN_DAYS = {
       { name: "Hack squat", sets: 3, lo: 8, hi: 12, step: 10, type: "machine", rest: "compound", cue: "Feet low to middle, full depth, hips and low back on the pad." },
       LEG_CURL,
       LEG_EXTENSION,
+      { ...HIP_ADDUCTION, optional: true },
       CALF,
       { ...LATERAL, sets: 3 },
     ],
@@ -233,9 +235,14 @@ export function legNotice(plan, sessionLogs, dayIndex, place, todayKey) {
 
 // --- Exercises and weights ---------------------------------------------------
 
-/** The day's exercises at this place. */
+/** The day's exercises at this place. Optional ones are left out: they only join a workout by hand. */
 export function exercisesFor(dayIndex, place) {
-  return PLAN_DAYS[dayIndex].accessories.filter((e) => !e.stationOnly || place === "station");
+  return PLAN_DAYS[dayIndex].accessories.filter((e) => !e.optional && (!e.stationOnly || place === "station"));
+}
+/** The day's optional exercises that aren't in this workout yet. */
+export function optionalFor(session) {
+  const names = new Set(session.accessorySets.map((s) => s.exerciseName));
+  return PLAN_DAYS[session.dayIndex].accessories.filter((e) => e.optional && !exerciseNames(e).some((n) => names.has(n)));
 }
 export function exerciseNames(ex) {
   return ex.variants || [ex.name];
@@ -342,6 +349,13 @@ export function buildPlanSession({ dayIndex, place, plan, sessionLogs, now = new
     accessorySets: exercisesFor(dayIndex, place).flatMap((ex) => freshSets(ex, ex.name, place, phase, sessionLogs)),
     notes: "",
   };
+}
+
+/** Adds one of the day's optional exercises, with its usual sets and weight. */
+export function addOptional(session, name, sessionLogs) {
+  const ex = optionalFor(session).find((e) => e.name === name);
+  if (!ex) return session;
+  return { ...session, accessorySets: [...session.accessorySets, ...freshSets(ex, name, session.location, session.phase, sessionLogs)] };
 }
 
 export const sessionTouched = (session) =>

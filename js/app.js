@@ -3,7 +3,7 @@ import { fslSets, bbbSets } from "./calc.js";
 import { lastAccessoryLog, sessionsByDate } from "./state.js";
 import { dayInfo } from "./program.js";
 import {
-  PLAN_DAYS, METCON_NAME, exerciseNames, suggestion, buildPlanSession, switchPlace, sessionTouched, isPlanLog,
+  PLAN_DAYS, METCON_NAME, exerciseNames, suggestion, buildPlanSession, addOptional, switchPlace, sessionTouched, isPlanLog,
   completeSlot, startNextCycle, autoAdvance, cycleLabel, phaseFor, isWorking, isPatternShift, dateKey,
 } from "./plan.js";
 import { renderToday, showOverview, repsHint, escapeHtml } from "./views/today.js";
@@ -568,6 +568,11 @@ const actions = {
   },
   stopRest() {
     cancelRestTimer();
+  },
+  addOptional(name) {
+    state.currentSession = addOptional(state.currentSession, name, state.sessionLogs);
+    persist();
+    renderCurrentView();
   },
   addMetcon() {
     state.currentSession.accessorySets.push({ exerciseName: METCON_NAME, setIndex: 0, calories: null, kbWeight: null, completed: false });
