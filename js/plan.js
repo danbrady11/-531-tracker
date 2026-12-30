@@ -35,7 +35,7 @@ export const PLAN_DAYS = {
     name: "Upper A", short: "UA", kind: "plan", region: "upper", lift: null, supplemental: null,
     accessories: [
       INCLINE,
-      { name: "Neutral-grip pull-ups", sets: 3, lo: 6, hi: 10, start: 0, step: 5, bodyweight: true, rest: "press" },
+      { name: "Straight-arm pulldown", sets: 3, lo: 12, hi: 15, step: 5, type: "machine", rest: "isolation", cue: "Loose grip or straps. Slight fixed elbow bend, 3 seconds back up." },
       { name: "Bench press", sets: 3, lo: 8, hi: 10, start: 205, step: 5, barbell: true, rest: "press" },
       { name: "Seated cable row (wide/neutral)", label: "Wide cable row", sets: 3, lo: 8, hi: 12, step: 10, type: "machine", rest: "compound" },
       LATERAL,
@@ -416,7 +416,8 @@ const CREDIT = {
   "Bench press": { Chest: 1, Triceps: 0.5 },
   "Cable fly (mid-height)": { Chest: 1 },
   "Weighted dips": { Chest: 1, Triceps: 0.5 },
-  "Neutral-grip pull-ups": { Back: 1, Biceps: 0.5 },
+  "Straight-arm pulldown": { Back: 1 },
+  "Neutral-grip pull-ups": { Back: 1, Biceps: 0.5 }, // no longer programmed; keeps logged sets counting
   "Seated cable row (wide/neutral)": { Back: 1, Biceps: 0.5 },
   "Seated cable row (close grip)": { Back: 1, Biceps: 0.5 },
   "Lat pulldown (close/neutral grip)": { Back: 1, Biceps: 0.5 },

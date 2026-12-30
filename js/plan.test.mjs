@@ -8,7 +8,8 @@ const plan = (over = {}) => ({ ...P.defaultPlan(), ...over });
 const ex = (day, name) => P.PLAN_DAYS[day].accessories.find((e) => e.name === name);
 const INCLINE = ex(P.UPPER_A, "Incline DB press");
 const ROW = ex(P.UPPER_A, "Seated cable row (wide/neutral)");
-const PULLUP = ex(P.UPPER_A, "Neutral-grip pull-ups");
+// Not in the plan right now, but bodyweight lifts that start at 0 must keep working.
+const PULLUP = { name: "Neutral-grip pull-ups", sets: 3, lo: 6, hi: 10, start: 0, step: 5, bodyweight: true, rest: "press" };
 
 let n = 0;
 /** A finished plan workout with one exercise: sets = [[weight, reps, completed?, extra?], ...] */
@@ -26,7 +27,7 @@ const next = (logs, e = INCLINE, place = "station") => P.suggestion(logs, e, e.n
 // --- program -------------------------------------------------------------------
 
 test("planned sets per muscle for a full cycle match the plan", () => {
-  assert.deepEqual(P.plannedSets(), { Chest: 22, Back: 24, "Side delts": 25, Biceps: 24, Triceps: 24, Quads: 15, Hamstrings: 13, Adductors: 3, Calves: 10, "Rear delts": 12, Abs: 12 });
+  assert.deepEqual(P.plannedSets(), { Chest: 22, Back: 24, "Side delts": 25, Biceps: 21, Triceps: 24, Quads: 15, Hamstrings: 13, Adductors: 3, Calves: 10, "Rear delts": 12, Abs: 12 });
 });
 test("cable crunches are only ever at the station", () => {
   for (const d of [P.UPPER_A, P.UPPER_B]) {
