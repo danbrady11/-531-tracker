@@ -2,6 +2,7 @@ import { loadState, saveState, exportStateJSON, importStateJSON, prepareState, r
 import { fslSets, bbbSets } from "./calc.js";
 import { lastAccessoryLog, sessionsByDate } from "./state.js";
 import { dayInfo } from "./program.js";
+import { entriesOn } from "./cardio.js";
 import {
   PLAN_DAYS, METCON_NAME, exerciseNames, suggestion, buildPlanSession, addOptional, switchPlace, sessionTouched, isPlanLog,
   completeSlot, startNextCycle, autoAdvance, cycleLabel, phaseFor, isWorking, isPatternShift, dateKey,
@@ -72,11 +73,14 @@ function wouldLoseData(current, incoming) {
   const curSessions = current?.sessionLogs?.length ?? 0;
   const curBw = current?.bodyweightEntries?.length ?? 0;
   const curRehab = current?.rehabEntries?.length ?? 0;
+  const curCardio = current?.cardioEntries?.length ?? 0;
+  const incCardio = incoming?.cardioEntries?.length ?? 0;
   const incSessions = incoming?.sessionLogs?.length ?? 0;
   const incBw = incoming?.bodyweightEntries?.length ?? 0;
   const incRehab = incoming?.rehabEntries?.length ?? 0;
   return (
-    (curSessions > 0 && incSessions < curSessions) || (curBw > 0 && incBw < curBw) || (curRehab > 0 && incRehab < curRehab)
+    (curSessions > 0 && incSessions < curSessions) || (curBw > 0 && incBw < curBw) || (curRehab > 0 && incRehab < curRehab) ||
+    incCardio < curCardio
   );
 }
 
@@ -773,6 +777,25 @@ const actions = {
   // simple tradeoff rather than adding an id to every entry for it).
   deleteBodyweightEntry(date) {
     state.bodyweightEntries = state.bodyweightEntries.filter((e) => e.date !== date);
+    persist();
+    renderCurrentView();
+  },
+  addCardioEntry(date, kind, machine, minutes) {
+    state.cardioEntries.push({ id: `${Date.now()}`, date, kind, machine, minutes });
+    persist();
+    renderCurrentView();
+  },
+  deleteCardioEntry(id) {
+    state.cardioEntries = state.cardioEntries.filter((e) => e.id !== id);
+    persist();
+    renderCurrentView();
+  },
+  // One tap from the Today screen; tapping again takes back only what that button logged.
+  toggleRecovery(modality, minutes) {
+    const today = entriesOn(state.rehabEntries, dateKey(new Date())).filter((e) => e.modality === modality);
+    const mine = today.find((e) => e.quick);
+    if (mine) state.rehabEntries = state.rehabEntries.filter((e) => e !== mine);
+    else if (!today.length) state.rehabEntries.push({ id: `${Date.now()}`, date: new Date().toISOString(), modality, minutes, quick: true });
     persist();
     renderCurrentView();
   },

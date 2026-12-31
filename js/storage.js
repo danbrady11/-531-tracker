@@ -64,6 +64,8 @@ function defaultState() {
     // Rehab/recovery modality log: { id, date, modality, minutes }. modality
     // is one of REHAB_MODALITIES' keys (rehab-meta.js) — iceBath/sauna/redLight.
     rehabEntries: [],
+    // Cardio log: { id, date, kind, machine, minutes }. See cardio.js.
+    cardioEntries: [],
     // Exercise names the user has added ad hoc to a workout at least once,
     // remembered so they can be picked from a dropdown next time instead of
     // retyped. Separate from the fixed per-day accessory lists in program.js.
@@ -334,6 +336,7 @@ export function migrate(state) {
   }));
   merged.bodyweightEntries = Array.isArray(state.bodyweightEntries) ? state.bodyweightEntries : [];
   merged.rehabEntries = Array.isArray(state.rehabEntries) ? state.rehabEntries : [];
+  merged.cardioEntries = Array.isArray(state.cardioEntries) ? state.cardioEntries : [];
   merged.customExercises = [
     ...new Set((Array.isArray(state.customExercises) ? state.customExercises : []).map((n) => ACCESSORY_RENAMES[n] || n)),
   ];

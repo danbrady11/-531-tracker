@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as C from "./cardio.js";
+import { defaultPlan } from "./plan.js";
+import { migrate } from "./storage.js";
+
+const plan = (over) => ({ ...defaultPlan(), startDate: "2026-12-17", ...over });
+const noon = (key) => new Date(`${key}T12:00:00`).toISOString();
+
+test("cardio lands on days 1, 3, 4 and 5 of the nine", () => {
+  const kinds = Array.from({ length: 9 }, (_, i) => C.cardioFor(plan(), `2027-01-${String(4 + i).padStart(2, "0")}`));
+  assert.deepEqual(kinds.map((d) => d && [d.kind, d.minutes, d.machine]), [
+    ["zone2", 30, "treadmill"], null, ["hard", 20, "bike"], ["zone2", 45, "stairmill"], ["zone2", 30, "treadmill"], null, null, null, null,
+  ]);
+});
+test("a shift marked off drops its cardio, and day 4 needs day 3 worked", () => {
+  assert.equal(C.cardioFor(plan({ shiftOverrides: { "2027-01-04": "off" } }), "2027-01-04"), null);
+  const p = plan({ shiftOverrides: { "2027-01-06": "off" } });
+  assert.equal(C.cardioFor(p, "2027-01-06"), null);
+  assert.equal(C.cardioFor(p, "2027-01-07"), null);
+  assert.equal(C.cardioCount(p, [], "2027-01-05").planned, 2);
+});
+test("ice bath is only ever offered on day 4, never on a lifting day", () => {
+  for (let i = 0; i < 9; i++) {
+    const d = C.cardioFor(plan(), `2027-01-${String(4 + i).padStart(2, "0")}`);
+    assert.equal(!!d?.recovery.some((r) => r.modality === "iceBath"), i === 3);
+  }
+});
+test("entries count by local date, and form dates keep the date picked", () => {
+  assert.equal(C.entryKey({ date: "2027-01-07T00:00:00.000Z" }), "2027-01-07");
+  assert.equal(C.entryKey({ date: noon("2027-01-07") }), "2027-01-07");
+  const e = [["2027-01-04", 30, "zone2"], ["2027-01-04", 15, "zone2"], ["2027-01-06", 20, "hard"], ["2026-12-30", 30, "zone2"]].map(([k, minutes, kind]) => ({ date: noon(k), minutes, kind, machine: "bike" }));
+  assert.deepEqual(C.cardioCount(plan(), e, "2027-01-06"), { done: 2, planned: 4 });
+  assert.deepEqual(C.cardioMinutes(e, "2027-01-06"), { zone2: 45, hard: 20 });
+});
+test("saved data from before cardio existed gets an empty cardio log and keeps the rest", () => {
+  const m = migrate({ sessionLogs: [], rehabEntries: [{ id: "1", date: noon("2026-12-19"), modality: "sauna", minutes: 30 }] });
+  assert.deepEqual(m.cardioEntries, []);
+  assert.equal(m.rehabEntries.length, 1);
+  assert.equal(migrate({ ...m, cardioEntries: [{ id: "2" }] }).cardioEntries.length, 1);
+});
