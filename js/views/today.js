@@ -125,12 +125,11 @@ function cardioHtml(state, todayKey) {
   const today = cardioFor(state.plan, todayKey);
   const logged = entriesOn(state.cardioEntries, todayKey);
   if (!today && !logged.length) return "";
-  const hasCardio = !!today?.kind || logged.length > 0;
   const count = cardioCount(state.plan, state.cardioEntries, todayKey);
   const rows = logged
     .map((e) => `<div class="bw-row"><span class="up">✓ ${kindLabel(e.kind)} · ${e.minutes} min · ${escapeHtml(machineLabel(e.machine))}</span><button class="btn btn-sm btn-ghost" data-action="undo-cardio" data-id="${escapeHtml(e.id)}">Undo</button></div>`)
     .join("");
-  const form = today?.kind && !logged.length
+  const form = today && !logged.length
     ? `<div class="plan-head"><h2>${kindLabel(today.kind)}</h2><span class="plan-target">${today.minutes} min</span></div>
       <div class="set-meta" style="margin:4px 0 10px;">${today.cue}</div>
       <div class="cardio-form">
@@ -141,16 +140,16 @@ function cardioHtml(state, todayKey) {
       </div>`
     : "";
   const recovery = today
-    ? `<div class="cardio-recovery">${hasCardio ? `<span class="set-meta">Recovery, optional</span>` : ""}<div class="btn-row">${today.recovery
+    ? `<div class="cardio-recovery"><span class="set-meta">Recovery</span><div class="btn-row">${today.recovery
         .map((r) => {
           const done = entriesOn(state.rehabEntries, todayKey).find((e) => e.modality === r.modality);
           const label = REHAB_MODALITIES.find((m) => m.key === r.modality).label.replace(" therapy", "");
-          return `<button class="btn btn-sm ${done ? "is-done" : ""}" data-action="toggle-recovery" data-modality="${r.modality}" data-minutes="${r.minutes}" aria-pressed="${!!done}">${done ? "✓ " : ""}${label} · ${done?.minutes ?? r.minutes} min</button>`;
+          return `<button class="btn btn-sm ${done ? "is-done" : ""}" data-action="toggle-recovery" data-modality="${r.modality}" data-minutes="${r.minutes}" aria-pressed="${!!done}">${done ? "✓ " : ""}${label} · ${done?.minutes ?? r.minutes} min${r.optional && !done ? ", optional" : ""}</button>`;
         })
         .join("")}</div></div>`
     : "";
   return `<div class="card" data-card="cardio">
-    <div class="strip-head"><h3>${hasCardio ? "Cardio today" : "Recovery today"}</h3><span class="set-meta">${hasCardio ? `${count.done} of ${count.planned} this cycle` : "Optional"}</span></div>
+    <div class="strip-head"><h3>Cardio today</h3><span class="set-meta">${count.done} of ${count.planned} this cycle</span></div>
     ${rows}${form}${recovery}
   </div>`;
 }

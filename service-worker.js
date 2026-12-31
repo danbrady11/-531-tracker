@@ -1,4 +1,4 @@
-const CACHE_NAME = "531-tracker-v91";
+const CACHE_NAME = "531-tracker-v92";
 const PRECACHE_URLS = [
   "./",
   "./index.html",

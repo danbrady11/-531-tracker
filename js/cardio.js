@@ -16,28 +16,23 @@ export const CARDIO_KINDS = [
 ];
 const ZONE2_CUE = "Easy enough to talk in full sentences, about 60–70% of max heart rate.";
 
-// Red light goes with every shift and every morning after one, overtime included.
-const RED_LIGHT = { modality: "redLight", minutes: 10 };
-
-// Slot 4 is the morning he leaves the station; the rest are shift days.
-const DAYS = {
-  1: { kind: "zone2", minutes: 30, machine: "treadmill", cue: `After lifting. ${ZONE2_CUE}` },
-  3: { kind: "hard", minutes: 20, machine: "bike", cue: "After lifting. 10 rounds: 1 minute hard, 1 minute easy. About 8 out of 10, not all-out. Let your legs do the work." },
-  4: { kind: "zone2", minutes: 45, machine: "stairmill", cue: `Before you head home. ${ZONE2_CUE}`, afterShift: true, recovery: [{ modality: "sauna", minutes: 15 }, { modality: "iceBath", minutes: 3 }] },
-  5: { kind: "zone2", minutes: 30, machine: "treadmill", cue: `After lifting. ${ZONE2_CUE}` },
+// The same routine every shift, and another every morning he leaves one,
+// overtime included.
+const SHIFT = {
+  kind: "zone2", minutes: 45, machine: "treadmill",
+  cue: `After lifting, then red light and sauna. ${ZONE2_CUE}`,
+  recovery: [{ modality: "redLight", minutes: 10 }, { modality: "sauna", minutes: 15 }, { modality: "iceBath", minutes: 2, optional: true }],
+};
+const MORNING = {
+  kind: "zone2", minutes: 30, machine: "treadmill",
+  cue: `After red light, then sauna and ice bath. ${ZONE2_CUE}`,
+  recovery: [{ modality: "redLight", minutes: 10 }, { modality: "sauna", minutes: 15 }, { modality: "iceBath", minutes: 2 }],
 };
 
-/**
- * The cardio and recovery for a date, or null when there is neither. `kind` is
- * missing on recovery-only days. Shifts marked off by hand have none.
- */
+/** The cardio and recovery for a date, or null. Shifts marked off by hand have none. */
 export function cardioFor(plan, key) {
-  const { slot } = calendarPosition(plan.startDate, key);
-  const working = isWorking(plan, key);
-  const leaving = isWorking(plan, addDays(key, -1));
-  const day = DAYS[slot] && (DAYS[slot].afterShift ? leaving : working) ? DAYS[slot] : null;
-  if (!day && !working && !leaving) return null;
-  return { slot, ...day, recovery: [...(day?.recovery || []), RED_LIGHT] };
+  if (isWorking(plan, key)) return SHIFT;
+  return isWorking(plan, addDays(key, -1)) ? MORNING : null;
 }
 
 /**
@@ -65,7 +60,7 @@ export function cardioCount(plan, entries, key) {
   const { period } = calendarPosition(plan.startDate, key);
   const keys = Array.from({ length: CYCLE_DAYS }, (_, i) => dateOfSlot(plan.startDate, period, i + 1));
   const done = new Set(entries.map(entryKey));
-  return { done: keys.filter((k) => done.has(k)).length, planned: keys.filter((k) => cardioFor(plan, k)?.kind).length };
+  return { done: keys.filter((k) => done.has(k)).length, planned: keys.filter((k) => cardioFor(plan, k)).length };
 }
 
 /** Minutes by `field` ("kind" or "modality") over the last `days` days, today included. */
