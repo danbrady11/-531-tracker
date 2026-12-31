@@ -1,8 +1,8 @@
 import { lastMetconLog } from "../state.js";
 import { plateBreakdown } from "../calc.js";
 import {
-  PLAN_DAYS, PLAN_DAY_ORDER, SCHEDULE, OPTIONAL_SLOT, CYCLE_DAYS, METCON_NAME,
-  dateKey, daysBetween, calendarPosition, dateOfSlot, isWorking, placeFor, periodOfCycle,
+  PLAN_DAYS, PLAN_DAY_ORDER, OPTIONAL_SLOT, CYCLE_DAYS, METCON_NAME,
+  dateKey, daysBetween, calendarPosition, dateOfSlot, cycleDays, isWorking, placeFor, periodOfCycle,
   phaseFor, cycleLabel, setsForPhase, nextSlot, slotForDay, legNotice,
   exercisesFor, optionalFor, exerciseNames, displayName, suggestion, estimateMinutes, planWarmup, sessionTouched,
 } from "../plan.js";
@@ -69,14 +69,13 @@ function stripHtml(state, todayKey) {
   const { plan } = state;
   const period = currentPeriod(state, todayKey) + stripOffset;
   const next = nextSlot(plan)?.slot;
-  const cells = SCHEDULE.map(({ slot, day }) => {
-    const key = dateOfSlot(plan.startDate, period, slot);
-    const done = stripOffset === 0 && plan.doneSlots.includes(slot);
+  // Next cycle has nothing done yet.
+  const cells = cycleDays(stripOffset ? { ...plan, doneSlots: [] } : plan, state.sessionLogs, period).map(({ slot, key, day, done }) => {
     const classes = [
       "strip-cell",
       day ? PLAN_DAYS[day].region : "",
       done ? "done" : "",
-      stripOffset === 0 && slot === next ? "next" : "",
+      stripOffset === 0 && slot === next && !done ? "next" : "",
       isWorking(plan, key) ? "working" : "",
       key === todayKey ? "today" : "",
     ].join(" ");

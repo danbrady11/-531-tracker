@@ -262,3 +262,19 @@ test("lateral raises are planned on upper days and optional on leg days", () => 
     assert.equal(sets(P.addOptional(build(d), "Lateral raise", [])), 3);
   }
 });
+
+test("the strip puts a workout on the day it was done", () => {
+  const p = { ...plan(), startDate: "2026-12-17", cycleNumber: 2, doneSlots: [1, 2, 3, 5, 6] };
+  const on = (key, slot, dayIndex, over) => ({ program: "ul9", completed: true, cycleNumber: 2, slot, dayIndex, date: new Date(`${key}T12:00:00`).toISOString(), ...over });
+  const early = [on("2026-12-26", 1, P.UPPER_A), on("2026-12-27", 2, P.LOWER_A), on("2026-12-28", 3, P.UPPER_B), on("2026-12-30", 5, P.UPPER_A)];
+  const show = (pl, logs) => P.cycleDays(pl, logs, 1).map((d) => (d.done ? "x" : d.day ? P.PLAN_DAYS[d.day].short : "-")).join(" ");
+  assert.equal(show(p, [...early, on("2026-12-31", 6, P.LOWER_B)]), "x x x - x x - UB -", "on time");
+  const late = [...early, on("2027-01-01", 6, P.LOWER_B)];
+  assert.equal(show(p, late), "x x x - x - x UB -", "a day late");
+  assert.equal(P.cycleDays(p, late, 1)[6].day, P.LOWER_B);
+  assert.equal(show({ ...p, doneSlots: [1, 2, 3, 5] }, early), "x x x - x LB - UB -", "still to do");
+  assert.equal(show(p, early), "x x x - x x - UB -", "marked done without a workout");
+  assert.equal(show(p, [...early, on("2026-12-23", 6, P.LOWER_B, { cycleNumber: 1 })]), "x x x - x x - UB -", "last cycle's doesn't count");
+  const shifted = [on("2026-12-27", 1, P.UPPER_A), on("2026-12-28", 2, P.LOWER_A)];
+  assert.equal(show({ ...p, doneSlots: [1, 2] }, shifted), "- x x - UA LB - UB -", "everything a day late");
+});

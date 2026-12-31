@@ -202,6 +202,24 @@ export function periodOfCycle(plan, sessionLogs) {
   return first ? calendarPosition(plan.startDate, addDays(first, 1)).period : null;
 }
 
+/**
+ * What to show on each of a block's nine days: { slot, key, day, done }.
+ * A finished workout sits on the date it was really done, and the day it was
+ * planned for turns into rest. Slots marked done without a workout (skipped,
+ * or set by hand) or done outside the block stay where they were planned.
+ */
+export function cycleDays(plan, sessionLogs, period) {
+  const days = SCHEDULE.map(({ slot, day }) => ({ slot, key: dateOfSlot(plan.startDate, period, slot), day, done: false }));
+  const finished = SESSION_SLOTS.filter((s) => plan.doneSlots.includes(s.slot)).map(({ slot, day }) => {
+    const log = sessionLogs.find((l) => isPlanLog(l) && l.completed && l.cycleNumber === plan.cycleNumber && l.slot === slot);
+    const planned = days[slot - 1];
+    return { day, planned, actual: (log && days.find((d) => d.key === dateKey(log.date))) || planned };
+  });
+  for (const { planned } of finished) planned.day = null;
+  for (const { day, actual } of finished) Object.assign(actual, { day, done: true });
+  return days;
+}
+
 /** Skips the optional workout by itself once its nine days are over. */
 export function autoAdvance(plan, sessionLogs, todayKey) {
   if (!requiredDone(plan)) return plan;
