@@ -917,4 +917,5 @@ canvas.chart-canvas[hidden] {
 .cardio-form .btn { min-height: 44px; }
 .cardio-recovery { margin-top: 14px; }
 .cardio-recovery .btn { min-height: 44px; }
+.cardio-recovery .btn-row { flex-wrap: wrap; margin-top: 10px; }
 .cardio-recovery .is-done { color: var(--success); border-color: var(--success); }
