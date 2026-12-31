@@ -33,12 +33,23 @@ export function cardioFor(plan, key) {
 }
 
 /**
- * The local date an entry belongs to. Entries typed into the Rehab form are
- * stored as midnight UTC of the picked date, so those keep that date.
+ * The local date an entry belongs to. Entries typed into a form are stored as
+ * midnight UTC of the picked date, so those keep that date; reading them as a
+ * moment in time would show the day before anywhere west of Greenwich.
+ * The form used to offer tomorrow's date in the evening. An entry can't be
+ * from after it was typed (its id is that time), so those fall back to the
+ * day they were typed.
  */
 export function entryKey(entry) {
-  return entry.date.endsWith("T00:00:00.000Z") ? entry.date.slice(0, 10) : dateKey(entry.date);
+  if (!entry.date.endsWith("T00:00:00.000Z")) return dateKey(entry.date);
+  const picked = entry.date.slice(0, 10);
+  const typed = Number(entry.id) > 1e12 ? dateKey(Number(entry.id)) : picked;
+  return picked > typed ? typed : picked;
 }
+/** An entry's date for showing on screen. */
+export const entryDateText = (entry, options) => new Date(`${entryKey(entry)}T12:00:00`).toLocaleDateString(undefined, options);
+/** Newest first. */
+export const newestFirst = (entries) => [...entries].sort((a, b) => entryKey(b).localeCompare(entryKey(a)) || Number(b.id) - Number(a.id));
 export const entriesOn = (entries, key) => entries.filter((e) => entryKey(e) === key);
 
 /** Cardio days done and planned in the nine-day block that `key` falls in. */
@@ -49,13 +60,13 @@ export function cardioCount(plan, entries, key) {
   return { done: keys.filter((k) => done.has(k)).length, planned: keys.filter((k) => cardioFor(plan, k)).length };
 }
 
-/** Minutes of each kind over the last `days` days, today included. */
-export function cardioMinutes(entries, todayKey, days = 7) {
+/** Minutes by `field` ("kind" or "modality") over the last `days` days, today included. */
+export function minutesBy(field, entries, todayKey, days = 7) {
   const from = addDays(todayKey, 1 - days);
-  const totals = { zone2: 0, hard: 0 };
+  const totals = {};
   for (const e of entries) {
     const k = entryKey(e);
-    if (k >= from && k <= todayKey) totals[e.kind] = (totals[e.kind] || 0) + e.minutes;
+    if (k >= from && k <= todayKey) totals[e[field]] = (totals[e[field]] || 0) + e.minutes;
   }
   return totals;
 }

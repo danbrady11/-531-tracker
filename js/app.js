@@ -729,7 +729,7 @@ const actions = {
       });
       return;
     }
-    const listHtml = `<h2>${new Date(dateKey).toLocaleDateString()}</h2>
+    const listHtml = `<h2>${new Date(`${dateKey}T12:00:00`).toLocaleDateString()}</h2>
       <div class="btn-row" style="flex-direction:column;">
         ${logs.map((log, i) => `<button class="btn btn-block" data-log-index="${i}">${dayInfo(log.dayIndex).name}</button>`).join("")}
       </div>`;
@@ -810,7 +810,7 @@ const actions = {
     renderCurrentView();
   },
   exportJSON() {
-    downloadFile(exportStateJSON(state), `531-tracker-export-${new Date().toISOString().slice(0, 10)}.json`);
+    downloadFile(exportStateJSON(state), `531-tracker-export-${dateKey(new Date())}.json`);
   },
   importJSON(text) {
     try {

@@ -1,7 +1,8 @@
 import { bodyweightRollingAverage, combinedLiftMetricSeries, parseBulkWeightEntries, metconHistory } from "../state.js";
 import { drawLineChart, drawMultiLineChart } from "../chart.js";
 import { LIFT_META, CHART_LIFT_ORDER } from "../lift-meta.js";
-import { MUSCLES, LOWER_MUSCLES, METCON_NAME, plannedSets, doneSets, phaseFor, progressLists, exerciseHistory } from "../plan.js";
+import { dateKey, MUSCLES, LOWER_MUSCLES, METCON_NAME, plannedSets, doneSets, phaseFor, progressLists, exerciseHistory } from "../plan.js";
+import { entryKey, entryDateText } from "../cardio.js";
 import { escapeHtml, weightText } from "./today.js";
 
 // Charted by best reps rather than estimated max, since the logged weight is
@@ -70,7 +71,7 @@ export function renderHistory(root, ctx) {
         </div>
         <div class="field">
           <label>Date</label>
-          <input class="set-input" style="width:100%" type="date" id="bw-date" value="${new Date().toISOString().slice(0, 10)}" />
+          <input class="set-input" style="width:100%" type="date" id="bw-date" value="${dateKey(new Date())}" />
         </div>
       </div>
       <button class="btn btn-primary btn-block" id="bw-add">Log weight</button>
@@ -235,7 +236,7 @@ function renderMetconHistory(root, state) {
 function renderBodyweight(root, state, ctx) {
   const averaged = bodyweightRollingAverage(state.bodyweightEntries);
   const canvas = root.querySelector("#bw-chart");
-  const points = averaged.map((e) => ({ label: shortDate(e.date), value: e.rollingAverage }));
+  const points = averaged.map((e) => ({ label: shortDate(`${entryKey(e)}T12:00:00`), value: e.rollingAverage }));
   canvas.hidden = points.length === 0;
   if (points.length) drawLineChart(canvas, points, { suffix: " lb" });
 
@@ -249,7 +250,7 @@ function renderBodyweight(root, state, ctx) {
     .map(
       (e) =>
         `<div class="bw-row">
-          <span>${new Date(e.date).toLocaleDateString()}</span>
+          <span>${entryDateText(e)}</span>
           <span>${e.weight} lb <span class="set-meta">(7d avg ${e.rollingAverage})</span></span>
           <button class="btn btn-sm btn-ghost" data-action="delete-bw" data-date="${e.date}" aria-label="Delete entry">✕</button>
         </div>`

@@ -1,7 +1,6 @@
-import { rehabMinutesByModality } from "../state.js";
 import { REHAB_MODALITIES } from "../rehab-meta.js";
 import { dateKey } from "../plan.js";
-import { MACHINES, CARDIO_KINDS, cardioMinutes, entryKey, kindLabel, machineLabel } from "../cardio.js";
+import { MACHINES, CARDIO_KINDS, minutesBy, entryDateText, newestFirst, kindLabel, machineLabel } from "../cardio.js";
 
 function modalityLabel(key) {
   return REHAB_MODALITIES.find((m) => m.key === key)?.label || key;
@@ -31,7 +30,7 @@ export function renderRehab(root, ctx) {
       </div>
       <div class="field">
         <label>Date</label>
-        <input class="set-input" style="width:100%" type="date" id="rehab-date" value="${new Date().toISOString().slice(0, 10)}" />
+        <input class="set-input" style="width:100%" type="date" id="rehab-date" value="${dateKey(new Date())}" />
       </div>
       <button class="btn btn-primary btn-block" id="rehab-add">Log session</button>
     </div>
@@ -72,9 +71,9 @@ export function renderRehab(root, ctx) {
 /** Logs cardio for any date, for sessions missed on the Today screen. */
 function cardioCards(state) {
   const todayKey = dateKey(new Date());
-  const totals = cardioMinutes(state.cardioEntries, todayKey);
+  const totals = minutesBy("kind", state.cardioEntries, todayKey);
   const options = (list) => list.map((x) => `<option value="${x.key}">${x.label}</option>`).join("");
-  const recent = [...state.cardioEntries].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 20);
+  const recent = newestFirst(state.cardioEntries).slice(0, 20);
   return `<div class="card">
       <h3>Log cardio</h3>
       <div class="field-row">
@@ -89,16 +88,16 @@ function cardioCards(state) {
     </div>
     <div class="card">
       <h3>Cardio, last 7 days</h3>
-      ${CARDIO_KINDS.map((k) => `<div class="bw-row"><span>${k.label}</span><span>${totals[k.key]} min</span></div>`).join("")}
+      ${CARDIO_KINDS.map((k) => `<div class="bw-row"><span>${k.label}</span><span>${totals[k.key] || 0} min</span></div>`).join("")}
       ${recent.length ? `<h3 style="margin-top:16px;">Recent cardio</h3>` : ""}
       ${recent
-        .map((e) => `<div class="bw-row"><span>${new Date(`${entryKey(e)}T12:00:00`).toLocaleDateString()}</span><span>${kindLabel(e.kind)} · ${machineLabel(e.machine)} · ${e.minutes} min</span><button class="btn btn-sm btn-ghost" data-action="delete-cardio" data-id="${e.id}" aria-label="Delete entry">✕</button></div>`)
+        .map((e) => `<div class="bw-row"><span>${entryDateText(e)}</span><span>${kindLabel(e.kind)} · ${machineLabel(e.machine)} · ${e.minutes} min</span><button class="btn btn-sm btn-ghost" data-action="delete-cardio" data-id="${e.id}" aria-label="Delete entry">✕</button></div>`)
         .join("")}
     </div>`;
 }
 
 function renderWeeklyTotals(root, state) {
-  const totals = rehabMinutesByModality(state.rehabEntries, 7);
+  const totals = minutesBy("modality", state.rehabEntries, dateKey(new Date()));
   root.querySelector("#rehab-weekly").innerHTML = REHAB_MODALITIES.map(
     (m) =>
       `<div class="bw-row">
@@ -114,12 +113,12 @@ function renderRecentList(root, state, ctx) {
     list.innerHTML = `<div class="empty-state">No rehab sessions logged yet.</div>`;
     return;
   }
-  const recent = [...state.rehabEntries].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 20);
+  const recent = newestFirst(state.rehabEntries).slice(0, 20);
   list.innerHTML = recent
     .map(
       (e) =>
         `<div class="bw-row">
-          <span><span class="legend-swatch" style="background:var(${modalityColorVar(e.modality)});margin-right:6px"></span> ${new Date(e.date).toLocaleDateString()}</span>
+          <span><span class="legend-swatch" style="background:var(${modalityColorVar(e.modality)});margin-right:6px"></span> ${entryDateText(e)}</span>
           <span>${modalityLabel(e.modality)} · ${e.minutes} min</span>
           <button class="btn btn-sm btn-ghost" data-action="delete-rehab" data-id="${e.id}" aria-label="Delete entry">✕</button>
         </div>`
