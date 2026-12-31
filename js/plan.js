@@ -54,7 +54,7 @@ export const PLAN_DAYS = {
       LEG_EXTENSION,
       HIP_ADDUCTION,
       CALF,
-      { ...LATERAL, sets: 3 },
+      { ...LATERAL, sets: 3, optional: true },
     ],
   },
   [UPPER_B]: {
@@ -82,7 +82,7 @@ export const PLAN_DAYS = {
       LEG_EXTENSION,
       { ...HIP_ADDUCTION, optional: true },
       CALF,
-      { ...LATERAL, sets: 3 },
+      { ...LATERAL, sets: 3, optional: true },
     ],
   },
 };

@@ -27,7 +27,7 @@ const next = (logs, e = INCLINE, place = "station") => P.suggestion(logs, e, e.n
 // --- program -------------------------------------------------------------------
 
 test("planned sets per muscle for a full cycle match the plan", () => {
-  assert.deepEqual(P.plannedSets(), { Chest: 22, Back: 24, "Side delts": 25, Biceps: 21, Triceps: 24, Quads: 15, Hamstrings: 13, Adductors: 3, Calves: 10, "Rear delts": 12, Abs: 12 });
+  assert.deepEqual(P.plannedSets(), { Chest: 22, Back: 24, "Side delts": 19, Biceps: 21, Triceps: 24, Quads: 15, Hamstrings: 13, Adductors: 3, Calves: 10, "Rear delts": 12, Abs: 12 });
 });
 test("cable crunches are only ever at the station", () => {
   for (const d of [P.UPPER_A, P.UPPER_B]) {
@@ -245,10 +245,20 @@ test("hip adduction is optional on Lower B: left out until added, and never plan
   const added = P.addOptional(session, "Hip adduction", logs);
   assert.equal(has(added), 3);
   assert.equal(added.accessorySets.at(-1).weight, 110, "uses Lower A's progress");
-  assert.equal(P.optionalFor(added).length, 0);
+  assert.ok(!P.optionalFor(added).some((e) => e.name === "Hip adduction"));
   assert.equal(has(P.addOptional(added, "Hip adduction", logs)), 3, "can't be added twice");
   assert.equal(has(P.switchPlace(session, "station", logs)), 0, "switching places doesn't add it");
   const lowerA = P.buildPlanSession({ dayIndex: P.LOWER_A, place: "gym", plan: plan(), sessionLogs: [] });
   assert.equal(has(lowerA), 3);
-  assert.equal(P.optionalFor(lowerA).length, 0);
+  assert.ok(!P.optionalFor(lowerA).some((e) => e.name === "Hip adduction"));
+});
+
+test("lateral raises are planned on upper days and optional on leg days", () => {
+  const sets = (s) => s.accessorySets.filter((x) => x.exerciseName === "Lateral raise").length;
+  const build = (dayIndex) => P.buildPlanSession({ dayIndex, place: "gym", plan: plan(), sessionLogs: [] });
+  for (const d of [P.UPPER_A, P.UPPER_B]) assert.equal(sets(build(d)), 4);
+  for (const d of [P.LOWER_A, P.LOWER_B]) {
+    assert.equal(sets(build(d)), 0);
+    assert.equal(sets(P.addOptional(build(d), "Lateral raise", [])), 3);
+  }
 });
