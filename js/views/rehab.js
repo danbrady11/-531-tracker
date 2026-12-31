@@ -1,6 +1,6 @@
 import { REHAB_MODALITIES } from "../rehab-meta.js";
 import { dateKey } from "../plan.js";
-import { MACHINES, CARDIO_KINDS, minutesBy, entryDateText, newestFirst, kindLabel, machineLabel } from "../cardio.js";
+import { MACHINES, CARDIO_KINDS, ZONE2_GOAL, minutesThisCycle, minutesThisWeek, entryDateText, newestFirst, kindLabel, machineLabel } from "../cardio.js";
 
 function modalityLabel(key) {
   return REHAB_MODALITIES.find((m) => m.key === key)?.label || key;
@@ -14,8 +14,9 @@ export function renderRehab(root, ctx) {
   const { state } = ctx;
 
   root.innerHTML = `
+    ${cardioCards(state)}
     <div class="card">
-      <h3>Log a session</h3>
+      <h3>Log recovery</h3>
       <div class="field-row">
         <div class="field">
           <label>Modality</label>
@@ -36,15 +37,14 @@ export function renderRehab(root, ctx) {
     </div>
 
     <div class="card">
-      <h3>Last 7 days</h3>
+      <h3>Recovery, last 7 days</h3>
       <div id="rehab-weekly"></div>
     </div>
 
     <div class="card">
-      <h3>Recent sessions</h3>
+      <h3>Recent recovery</h3>
       <div id="rehab-list"></div>
     </div>
-    ${cardioCards(state)}
   `;
 
   renderWeeklyTotals(root, state);
@@ -68,10 +68,11 @@ export function renderRehab(root, ctx) {
   });
 }
 
-/** Logs cardio for any date, for sessions missed on the Today screen. */
+/** Zone 2 against the cycle goal, a form for any date, and recent sessions. */
 function cardioCards(state) {
   const todayKey = dateKey(new Date());
-  const totals = minutesBy("kind", state.cardioEntries, todayKey);
+  const totals = minutesThisCycle("kind", state.cardioEntries, state.plan, todayKey);
+  const zone2 = totals.zone2 || 0;
   const options = (list) => list.map((x) => `<option value="${x.key}">${x.label}</option>`).join("");
   const recent = newestFirst(state.cardioEntries).slice(0, 20);
   return `<div class="card">
@@ -87,8 +88,9 @@ function cardioCards(state) {
       <button class="btn btn-primary btn-block" id="cardio-add">Log cardio</button>
     </div>
     <div class="card">
-      <h3>Cardio, last 7 days</h3>
-      ${CARDIO_KINDS.map((k) => `<div class="bw-row"><span>${k.label}</span><span>${totals[k.key] || 0} min</span></div>`).join("")}
+      <h3>Cardio this cycle</h3>
+      <div class="muscle-row"><span>Zone 2</span><span class="muscle-track"><span style="width:${Math.min(100, (zone2 / ZONE2_GOAL) * 100)}%;background:var(--rehab)"></span></span><span class="muscle-count">${zone2} / ${ZONE2_GOAL} min</span></div>
+      ${totals.hard ? `<div class="muscle-row"><span>Hard</span><span></span><span class="muscle-count">${totals.hard} min</span></div>` : ""}
       ${recent.length ? `<h3 style="margin-top:16px;">Recent cardio</h3>` : ""}
       ${recent
         .map((e) => `<div class="bw-row"><span>${entryDateText(e)}</span><span>${kindLabel(e.kind)} · ${machineLabel(e.machine)} · ${e.minutes} min</span><button class="btn btn-sm btn-ghost" data-action="delete-cardio" data-id="${e.id}" aria-label="Delete entry">✕</button></div>`)
@@ -97,7 +99,7 @@ function cardioCards(state) {
 }
 
 function renderWeeklyTotals(root, state) {
-  const totals = minutesBy("modality", state.rehabEntries, dateKey(new Date()));
+  const totals = minutesThisWeek("modality", state.rehabEntries, dateKey(new Date()));
   root.querySelector("#rehab-weekly").innerHTML = REHAB_MODALITIES.map(
     (m) =>
       `<div class="bw-row">

@@ -1,7 +1,5 @@
 import { lastMetconLog } from "../state.js";
 import { plateBreakdown } from "../calc.js";
-import { cardioFor, cardioCount, entriesOn, machineLabel, kindLabel, MACHINES } from "../cardio.js";
-import { REHAB_MODALITIES } from "../rehab-meta.js";
 import {
   PLAN_DAYS, PLAN_DAY_ORDER, SCHEDULE, OPTIONAL_SLOT, CYCLE_DAYS, METCON_NAME,
   dateKey, daysBetween, calendarPosition, dateOfSlot, isWorking, placeFor, periodOfCycle,
@@ -120,40 +118,6 @@ function noticeHtml(notice) {
   </div>`;
 }
 
-/** Today's cardio, with optional recovery under it. Nothing here is ever marked missed. */
-function cardioHtml(state, todayKey) {
-  const today = cardioFor(state.plan, todayKey);
-  const logged = entriesOn(state.cardioEntries, todayKey);
-  if (!today && !logged.length) return "";
-  const count = cardioCount(state.plan, state.cardioEntries, todayKey);
-  const rows = logged
-    .map((e) => `<div class="bw-row"><span class="up">✓ ${kindLabel(e.kind)} · ${e.minutes} min · ${escapeHtml(machineLabel(e.machine))}</span><button class="btn btn-sm btn-ghost" data-action="undo-cardio" data-id="${escapeHtml(e.id)}">Undo</button></div>`)
-    .join("");
-  const form = today && !logged.length
-    ? `<div class="plan-head"><h2>${kindLabel(today.kind)}</h2><span class="plan-target">${today.minutes} min</span></div>
-      <div class="set-meta" style="margin:4px 0 10px;">${today.cue}</div>
-      <div class="cardio-form">
-        <select class="set-input" id="cardio-machine" aria-label="Machine">${MACHINES.map((m) => `<option value="${m.key}" ${m.key === today.machine ? "selected" : ""}>${m.label}</option>`).join("")}</select>
-        <input class="set-input" id="cardio-minutes" type="number" inputmode="numeric" min="1" step="1" value="${today.minutes}" aria-label="Minutes" />
-        <span class="plan-unit">min</span>
-        <button class="btn btn-primary" data-action="log-cardio" data-kind="${today.kind}">Done</button>
-      </div>`
-    : "";
-  const recovery = today
-    ? `<div class="cardio-recovery"><span class="set-meta">Recovery</span><div class="btn-row">${today.recovery
-        .map((r) => {
-          const done = entriesOn(state.rehabEntries, todayKey).find((e) => e.modality === r.modality);
-          const label = REHAB_MODALITIES.find((m) => m.key === r.modality).label.replace(" therapy", "");
-          return `<button class="btn btn-sm ${done ? "is-done" : ""}" data-action="toggle-recovery" data-modality="${r.modality}" data-minutes="${r.minutes}" aria-pressed="${!!done}">${done ? "✓ " : ""}${label} · ${done?.minutes ?? r.minutes} min${r.optional && !done ? ", optional" : ""}</button>`;
-        })
-        .join("")}</div></div>`
-    : "";
-  return `<div class="card" data-card="cardio">
-    <div class="strip-head"><h3>Cardio today</h3><span class="set-meta">${count.done} of ${count.planned} this cycle</span></div>
-    ${rows}${form}${recovery}
-  </div>`;
-}
-
 function renderOverview(root, ctx) {
   const { state } = ctx;
   const { plan, sessionLogs, settings } = state;
@@ -205,7 +169,6 @@ function renderOverview(root, ctx) {
       ${!resuming && next.slot === OPTIONAL_SLOT ? `<button class="btn btn-block" style="margin-top:10px;" data-action="skip-optional">Skip it, start the next cycle</button>` : ""}
     </div>
     ${noticeHtml(notice)}
-    ${cardioHtml(state, todayKey)}
     ${stripHtml(state, todayKey)}
     ${resuming ? "" : upNextList(state, dayIndex, place)}
     <div class="section-label">Or pick a different day</div>
@@ -230,15 +193,6 @@ function renderOverview(root, ctx) {
         renderToday(root, ctx);
       }
     })
-  );
-  root.querySelector('[data-action="log-cardio"]')?.addEventListener("click", (e) => {
-    const minutes = Number(root.querySelector("#cardio-minutes").value);
-    if (!(minutes > 0)) return root.querySelector("#cardio-minutes").focus();
-    ctx.actions.addCardioEntry(new Date().toISOString(), e.currentTarget.dataset.kind, root.querySelector("#cardio-machine").value, minutes);
-  });
-  root.querySelectorAll('[data-action="undo-cardio"]').forEach((el) => el.addEventListener("click", () => ctx.actions.deleteCardioEntry(el.dataset.id)));
-  root.querySelectorAll('[data-action="toggle-recovery"]').forEach((el) =>
-    el.addEventListener("click", () => ctx.actions.toggleRecovery(el.dataset.modality, Number(el.dataset.minutes)))
   );
   root.querySelectorAll('[data-action="edit-shift"]').forEach((el) => el.addEventListener("click", () => ctx.actions.editShift(el.dataset.key)));
   root.querySelector('[data-action="strip-toggle"]').addEventListener("click", () => {

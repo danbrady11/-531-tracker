@@ -908,14 +908,3 @@ canvas.chart-canvas[hidden] {
 .field-row .field { min-width: 0; }
 .field-row .field input, .field-row .field select { width: 100%; min-width: 0; }
 .plan-set .set-check:not(.done) { border-color: var(--text-muted); }
-
-/* Cardio card on the Today screen */
-.cardio-form { display: flex; align-items: center; gap: 8px; }
-.cardio-form .set-input { height: 44px; }
-.cardio-form select { flex: 1; min-width: 0; text-align: left; padding: 0 10px; }
-.cardio-form input { width: 58px; }
-.cardio-form .btn { min-height: 44px; }
-.cardio-recovery { margin-top: 14px; }
-.cardio-recovery .btn { min-height: 44px; }
-.cardio-recovery .btn-row { flex-wrap: wrap; margin-top: 10px; }
-.cardio-recovery .is-done { color: var(--success); border-color: var(--success); }

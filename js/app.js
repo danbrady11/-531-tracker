@@ -2,7 +2,6 @@ import { loadState, saveState, exportStateJSON, importStateJSON, prepareState, r
 import { fslSets, bbbSets } from "./calc.js";
 import { lastAccessoryLog, sessionsByDate } from "./state.js";
 import { dayInfo } from "./program.js";
-import { entriesOn } from "./cardio.js";
 import {
   PLAN_DAYS, METCON_NAME, exerciseNames, suggestion, buildPlanSession, addOptional, switchPlace, sessionTouched, isPlanLog,
   completeSlot, startNextCycle, autoAdvance, cycleLabel, phaseFor, isWorking, isPatternShift, dateKey,
@@ -787,15 +786,6 @@ const actions = {
   },
   deleteCardioEntry(id) {
     state.cardioEntries = state.cardioEntries.filter((e) => e.id !== id);
-    persist();
-    renderCurrentView();
-  },
-  // One tap from the Today screen; tapping again takes back only what that button logged.
-  toggleRecovery(modality, minutes) {
-    const today = entriesOn(state.rehabEntries, dateKey(new Date())).filter((e) => e.modality === modality);
-    const mine = today.find((e) => e.quick);
-    if (mine) state.rehabEntries = state.rehabEntries.filter((e) => e !== mine);
-    else if (!today.length) state.rehabEntries.push({ id: `${Date.now()}`, date: new Date().toISOString(), modality, minutes, quick: true });
     persist();
     renderCurrentView();
   },
